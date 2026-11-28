@@ -121,7 +121,7 @@ Notes for the app:
 | `semantic` | `bge-small-en-v1.5` embeddings over 200-word chunks (50 overlap), best chunk per section |
 | `hybrid` | Reciprocal rank fusion (k=60) of `bm25` and `semantic` (default) |
 
-All keyword methods share one inverted index over heading (repeated twice, a simple heading
+All keyword methods share one inverted index over heading (counted twice, a simple heading
 boost rather than true BM25F) + section text, tokenized as lowercase words, stopwords removed,
 Porter stemming. Parameters are the standard defaults from the lectures/literature, not tuned on
 our test questions.

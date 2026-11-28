@@ -26,7 +26,7 @@ performance. Details below.
 
 - **Corpus**: 408 records of `intermediate.sections` (20 bills, 39 versions), snapshot
   `ec140f4e…` from `database/manifest.json`.
-- **Keyword index**: heading (repeated twice, a simple heading boost; unlike true BM25F it also
+- **Keyword index**: heading counted twice (a simple heading boost; unlike true BM25F it also
   lengthens the document and has no per-field length normalization) + section text, lowercase words,
   stopwords removed, Porter stemmer (agrees with NLTK's original-algorithm Porter on every corpus
   word longer than two letters).
@@ -34,10 +34,12 @@ performance. Details below.
   `Qdrant/bge-small-en-v1.5-onnx-Q@aa8f8b06`, sha256 `51f1bd0a…f2431`); 200-word chunks with
   50-word overlap, heading prefixed, section = best chunk.
 - **Parameters**: standard lecture/literature defaults. The 30 questions are our only test set,
-  so no parameter was tuned on them. One preprocessing change came after early results were
-  visible: the ad-hoc suffix stripper of the first version was replaced by the standard Porter
-  stemmer, to follow the course (early runs reported BM25 nDCG@10 0.534; the final run gives
-  0.491, and BM25 without stemming gives 0.549; see finding 6).
+  so no parameter was tuned on them. Two changes came after early results were visible, both to
+  follow the course: the ad-hoc suffix stripper of the first version was replaced by the
+  standard Porter stemmer, and BM25's IDF changed from the Lucene form
+  log(1 + (M - df + 0.5)/(df + 0.5)) to the lecture form log((M+1)/df). Early runs reported BM25
+  nDCG@10 0.534; the final run gives 0.491. The drop comes from both changes together, not from
+  stemming alone (finding 6 compares stemming on and off with the final IDF).
 - **Determinism**: two full runs, one from an empty cache with a fresh model download, produced
   byte-identical `runs.csv`.
 
@@ -85,8 +87,8 @@ Planned paired tests on per-question nDCG@10 (two-sided; AP results are in compa
 These eight method comparisons use unadjusted p-values. Testing multiple comparisons increases
 the chance of false positives, so treat the significance results as exploratory. Agreement
 between the sign and Wilcoxon tests does not correct for multiple comparisons. Against a
-Bonferroni cutoff of 0.05/8 ≈ 0.006, only the bm25_prf Wilcoxon test (p=0.005) is below it; its
-sign test (p=26/4096 ≈ 0.0063) is just above.
+Bonferroni cutoff of 0.05/8 = 0.00625, only the bm25_prf Wilcoxon test (p=0.005) is below it. Its
+sign test (p=0.0063) is just above.
 
 ## Findings
 
@@ -99,20 +101,24 @@ sign test (p=26/4096 ≈ 0.0063) is just above.
 2. **Semantic search scored highest.** Questions are in everyday language while bills use legal
    wording. Semantic search improves every measure over BM25 (nDCG@10 +0.154, MRR 0.68 vs 0.48,
    gMAP 4×: fewer complete failures). On nDCG@10 the sign test gives p=0.041 but the Wilcoxon test
-   gives p=0.083, so only one of the two unadjusted tests is below 0.05. Not every gap is about
-   wording: on Q11 ("Would TikTok be banned?") BM25 ranks first a 1,074-character section that
-   says "TikTok" 3 times over the relevant 10,252-character section that says it once (term
-   frequency with length normalization), yet still finds all four relevant versions at ranks 3–6.
-3. **Hybrid is the default, but not the top scorer.** Its nDCG@10 improvement over BM25 has p<0.05
-   under both unadjusted tests (on AP the Wilcoxon p is 0.061). Semantic scored higher on every
-   measure; neither test detected a difference between them (p≈0.4–0.6), which does not prove the
-   methods are equivalent. The reason to keep BM25 in the fusion is exact-term matching (bill
-   names, section numbers, defined terms) that real users will type, but these plain-language
-   questions rarely test it, so that benefit is not measured here; on Q12, where BM25 scores
-   0.560, semantic and hybrid both score 0. Equal-weight fusion also costs several questions
-   where semantic is strong (Q26 0.876 → 0.103, Q21 0.627 → 0.118, Q28 1.000 → 0.472). We did
-   not tune the weight on the test questions. Fusing the stronger keyword model (ql_jm) was not
-   tested.
+   gives p=0.083, so only one of the two unadjusted tests is below 0.05. Q11 ("Would TikTok be
+   banned?") shows two effects for BM25. Its first hit is a short section (117 tokens) that says
+   "TikTok" 3 times, which beats the long relevant section (901 tokens) that says it once: term
+   frequency with length normalization. Its second hit never mentions TikTok and matches only
+   "ban", while the relevant bill says "prohibit": a wording gap. BM25 still finds all four
+   relevant versions at ranks 3 to 6.
+3. **We kept hybrid as the default, although semantic scored higher.** Its nDCG@10 improvement
+   over BM25 has p<0.05 under both unadjusted tests (on AP the Wilcoxon p is 0.061). Semantic
+   scored higher on every measure, and neither test detected a difference between them (p from
+   0.4 to 0.6), which does not prove the methods are equivalent. We did not switch the default
+   after seeing these results: picking the method with the best score on our only test set would
+   be tuning on it, and a fair choice needs separate questions. The reason to keep BM25 in the
+   fusion is exact-term matching (bill names, section numbers, defined terms) that real users
+   will type. These plain-language questions rarely test it, so that benefit is not measured
+   here, and on Q12, where BM25 scores 0.560, semantic and hybrid both score 0. Equal-weight
+   fusion also costs several questions where semantic is strong (Q26 from 0.876 to 0.103, Q21
+   from 0.627 to 0.118, Q28 from 1.000 to 0.472). We did not tune the weight on the test
+   questions. Fusing the stronger keyword model (ql_jm) was not tested.
 4. **Pseudo-relevance feedback scored lower** (worse on 11 questions, better on 1;
    p<0.05 under both unadjusted nDCG@10 tests). Week 5
    warns that pseudo feedback assumes the top documents are relevant. Here BM25's top 5 are often
