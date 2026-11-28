@@ -25,13 +25,13 @@ performance. Details below.
 ## Setup
 
 - **Corpus**: 408 records of `intermediate.sections` (20 bills, 39 versions), snapshot
-  `ec140f4e…` from `database/manifest.json`.
+  `ec140f4e...` from `database/manifest.json`.
 - **Keyword index**: heading counted twice (a simple heading boost; unlike true BM25F it also
   lengthens the document and has no per-field length normalization) + section text, lowercase words,
   stopwords removed, Porter stemmer (agrees with NLTK's original-algorithm Porter on every corpus
   word longer than two letters).
 - **Embeddings**: `BAAI/bge-small-en-v1.5` via fastembed (ONNX file
-  `Qdrant/bge-small-en-v1.5-onnx-Q@aa8f8b06`, sha256 `51f1bd0a…f2431`); 200-word chunks with
+  `Qdrant/bge-small-en-v1.5-onnx-Q@aa8f8b06`, sha256 `51f1bd0a...f2431`); 200-word chunks with
   50-word overlap, heading prefixed, section = best chunk.
 - **Parameters**: standard lecture/literature defaults. The 30 questions are our only test set,
   so no parameter was tuned on them. Two changes came after early results were visible, both to
@@ -100,7 +100,7 @@ sign test (p=0.0063) is just above.
    TF-IDF-and-length-normalization function (the tests check that it ranks exactly like log p(q|d)).
 2. **Semantic search scored highest.** Questions are in everyday language while bills use legal
    wording. Semantic search improves every measure over BM25 (nDCG@10 +0.154, MRR 0.68 vs 0.48,
-   gMAP 4×: fewer complete failures). On nDCG@10 the sign test gives p=0.041 but the Wilcoxon test
+   gMAP 4 times higher: fewer complete failures). On nDCG@10 the sign test gives p=0.041 but the Wilcoxon test
    gives p=0.083, so only one of the two unadjusted tests is below 0.05. Q11 ("Would TikTok be
    banned?") shows two effects for BM25. Its first hit is a short section (117 tokens) that says
    "TikTok" 3 times, which beats the long relevant section (901 tokens) that says it once: term
@@ -110,9 +110,11 @@ sign test (p=0.0063) is just above.
 3. **We kept hybrid as the default, although semantic scored higher.** Its nDCG@10 improvement
    over BM25 has p<0.05 under both unadjusted tests (on AP the Wilcoxon p is 0.061). Semantic
    scored higher on every measure, and neither test detected a difference between them (p from
-   0.4 to 0.6), which does not prove the methods are equivalent. We did not switch the default
-   after seeing these results: picking the method with the best score on our only test set would
-   be tuning on it, and a fair choice needs separate questions. The reason to keep BM25 in the
+   0.4 to 0.6), which does not prove the methods are equivalent. Hybrid was the plan before any
+   evaluation existed: the repository's first commit (c1b0e75, before the test questions and labels
+   were added) already describes the system as "BM25 + semantic search + RRF". We did not switch
+   the default after seeing these results: picking the method with the best score on our only
+   test set would be tuning on it, and a fair choice needs separate questions. The reason to keep BM25 in the
    fusion is exact-term matching (bill names, section numbers, defined terms) that real users
    will type. These plain-language questions rarely test it, so that benefit is not measured
    here, and on Q12, where BM25 scores 0.560, semantic and hybrid both score 0. Equal-weight
@@ -131,7 +133,7 @@ sign test (p=0.0063) is just above.
    0.491 and 0.543. The effect flips sign between models, so we keep the standard Porter stemmer.
 7. **Shared failures are vocabulary gaps.** Q06 ("Could I sue a company myself...") needs
    "Private rights of action" / "Enforcement by persons"; Q16 ("What harms ... protect kids
-   from?") needs "Duty of care". Every method scores 0 on both (BM25 and semantic first reach a relevant section at rank 19–44),
+   from?") needs "Duty of care". Every method scores 0 on both (BM25 and semantic first reach a relevant section at rank 19 to 44),
    and Q04
    and Q29 fail for 7 of 8 methods. Legal terms of art are where a small general-purpose embedding
    model also falls short.
