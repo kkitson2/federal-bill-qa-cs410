@@ -64,7 +64,7 @@ searcher.search("...", k=10, method="bm25")       # any method in search.METHODS
 
 Keep one `Searcher` for the life of the app and call `search()` as often as you like, from any
 thread (a few milliseconds per query on a laptop). Invalid input (empty question, `k` outside
-1–100, unknown method) raises `ValueError`; an unreachable or empty database raises `RuntimeError`
+1 to 100, unknown method) raises `ValueError`; an unreachable or empty database raises `RuntimeError`
 with a hint.
 
 ## Use it over HTTP

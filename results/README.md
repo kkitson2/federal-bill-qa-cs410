@@ -117,7 +117,8 @@ sign test (p=0.0063) is just above.
    test set would be tuning on it, and a fair choice needs separate questions. The reason to keep BM25 in the
    fusion is exact-term matching (bill names, section numbers, defined terms) that real users
    will type. These plain-language questions rarely test it, so that benefit is not measured
-   here, and on Q12, where BM25 scores 0.560, semantic and hybrid both score 0. Equal-weight
+   here. BM25 beats hybrid on 4 questions (Q02, Q12, Q13, Q24), so fusion does not always keep a
+   keyword win; on Q12, where BM25 scores 0.560, semantic and hybrid both score 0. Equal-weight
    fusion also costs several questions where semantic is strong (Q26 from 0.876 to 0.103, Q21
    from 0.627 to 0.118, Q28 from 1.000 to 0.472). We did not tune the weight on the test
    questions. Fusing the stronger keyword model (ql_jm) was not tested.
