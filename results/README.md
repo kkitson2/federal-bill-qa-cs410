@@ -14,10 +14,11 @@ planned tests, per-question nDCG@10). Re-run: [search/README.md](../search/READM
 | BM25 | Semantic | Hybrid |
 | Keyword baseline | Highest score | Default method |
 
-Semantic retrieval handles plain-language questions much better than keyword matching, because it
-bridges the gap between everyday wording and legal wording. Hybrid fuses semantic with BM25
-so exact terms (bill names, section numbers, defined terms) still match. Hybrid remains the
-chosen default. Its nDCG@10 improvement over BM25 has p<0.05 under both unadjusted tests;
+Semantic retrieval scored highest on these plain-language questions, ahead of every keyword
+model on every measure. Hybrid fuses semantic with BM25 so that exact terms (bill names, section
+numbers, defined terms) can still match; these questions rarely test that, so this benefit is
+expected rather than measured. Hybrid remains the chosen default, although semantic scored higher
+on every measure. Its nDCG@10 improvement over BM25 has p<0.05 under both unadjusted tests;
 neither test detected a difference between hybrid and semantic. This does not establish equal
 performance. Details below.
 
@@ -25,27 +26,31 @@ performance. Details below.
 
 - **Corpus**: 408 records of `intermediate.sections` (20 bills, 39 versions), snapshot
   `ec140f4e…` from `database/manifest.json`.
-- **Keyword index**: heading (counted twice, BM25F-style) + section text, lowercase words,
+- **Keyword index**: heading (repeated twice, a simple heading boost; unlike true BM25F it also
+  lengthens the document and has no per-field length normalization) + section text, lowercase words,
   stopwords removed, Porter stemmer (agrees with NLTK's original-algorithm Porter on every corpus
   word longer than two letters).
 - **Embeddings**: `BAAI/bge-small-en-v1.5` via fastembed (ONNX file
   `Qdrant/bge-small-en-v1.5-onnx-Q@aa8f8b06`, sha256 `51f1bd0a…f2431`); 200-word chunks with
   50-word overlap, heading prefixed, section = best chunk.
-- **Parameters**: standard lecture/literature defaults, fixed before looking at results. The 30
-  questions are our only test set, so nothing was tuned on them.
+- **Parameters**: standard lecture/literature defaults. The 30 questions are our only test set,
+  so no parameter was tuned on them. One preprocessing change came after early results were
+  visible: the ad-hoc suffix stripper of the first version was replaced by the standard Porter
+  stemmer, to follow the course (early runs reported BM25 nDCG@10 0.534; the final run gives
+  0.491, and BM25 without stemming gives 0.549; see finding 6).
 - **Determinism**: two full runs, one from an empty cache with a fresh model download, produced
   byte-identical `runs.csv`.
 
 | Method | Model (CS410 week) |
 | --- | --- |
 | tfidf | Pivoted length normalization VSM, b=0.2 (Week 2) |
-| bm25 | Okapi BM25, k1=1.2, b=0.75, IDF log((M+1)/df) (Week 2) |
+| bm25 | BM25, k1=1.2, b=0.75, lecture IDF log((M+1)/df) (Week 2) |
 | bm25plus | BM25+, delta=1 (Week 2) |
 | ql_jm | Query likelihood, Jelinek-Mercer, λ=0.1 (Week 4) |
 | ql_dirichlet | Query likelihood, Dirichlet prior, μ=2000 (Week 4) |
 | bm25_prf | BM25 + Rocchio pseudo-relevance feedback, top 5, α=1, β=0.5, γ=0, +10 terms (Week 5) |
 | semantic | Dense embeddings, cosine similarity |
-| hybrid | Reciprocal rank fusion (k=60) of bm25 + semantic, chosen as the design before evaluation |
+| hybrid | Reciprocal rank fusion (k=60) of bm25 + semantic, equal weights (the default) |
 
 ## Results
 
@@ -79,7 +84,9 @@ Planned paired tests on per-question nDCG@10 (two-sided; AP results are in compa
 
 These eight method comparisons use unadjusted p-values. Testing multiple comparisons increases
 the chance of false positives, so treat the significance results as exploratory. Agreement
-between the sign and Wilcoxon tests does not correct for multiple comparisons.
+between the sign and Wilcoxon tests does not correct for multiple comparisons. Against a
+Bonferroni cutoff of 0.05/8 ≈ 0.006, only the bm25_prf Wilcoxon test (p=0.005) is below it; its
+sign test (p=26/4096 ≈ 0.0063) is just above.
 
 ## Findings
 
@@ -89,16 +96,23 @@ between the sign and Wilcoxon tests does not correct for multiple comparisons.
    These models share TF transformation and document-length normalization. Query likelihood with
    smoothing is the same story from the probabilistic side: its rank-equivalent form is itself a
    TF-IDF-and-length-normalization function (the tests check that it ranks exactly like log p(q|d)).
-2. **Meaning-based search is the real gain.** Questions are in everyday language ("Would TikTok be
-   banned?") while bills use legal terms ("foreign adversary controlled applications"). Semantic
-   search improves every measure over BM25 (nDCG@10 +0.154, MRR 0.68 vs 0.48, gMAP 4×: fewer
-   complete failures).
-3. **Hybrid is the default.** Its nDCG@10 improvement over BM25 has p<0.05 under both
-   unadjusted tests. Neither test detected a difference from semantic (p≈0.4–0.6), which
-   does not prove the methods are equivalent. It also keeps exact-term
-   matching (bill names, section numbers, defined terms) that real users will type but these
-   plain-language questions rarely test. Equal-weight fusion costs a little when BM25 is weak; we
-   did not tune the weight on the test questions.
+2. **Semantic search scored highest.** Questions are in everyday language while bills use legal
+   wording. Semantic search improves every measure over BM25 (nDCG@10 +0.154, MRR 0.68 vs 0.48,
+   gMAP 4×: fewer complete failures). On nDCG@10 the sign test gives p=0.041 but the Wilcoxon test
+   gives p=0.083, so only one of the two unadjusted tests is below 0.05. Not every gap is about
+   wording: on Q11 ("Would TikTok be banned?") BM25 ranks first a 1,074-character section that
+   says "TikTok" 3 times over the relevant 10,252-character section that says it once (term
+   frequency with length normalization), yet still finds all four relevant versions at ranks 3–6.
+3. **Hybrid is the default, but not the top scorer.** Its nDCG@10 improvement over BM25 has p<0.05
+   under both unadjusted tests (on AP the Wilcoxon p is 0.061). Semantic scored higher on every
+   measure; neither test detected a difference between them (p≈0.4–0.6), which does not prove the
+   methods are equivalent. The reason to keep BM25 in the fusion is exact-term matching (bill
+   names, section numbers, defined terms) that real users will type, but these plain-language
+   questions rarely test it, so that benefit is not measured here; on Q12, where BM25 scores
+   0.560, semantic and hybrid both score 0. Equal-weight fusion also costs several questions
+   where semantic is strong (Q26 0.876 → 0.103, Q21 0.627 → 0.118, Q28 1.000 → 0.472). We did
+   not tune the weight on the test questions. Fusing the stronger keyword model (ql_jm) was not
+   tested.
 4. **Pseudo-relevance feedback scored lower** (worse on 11 questions, better on 1;
    p<0.05 under both unadjusted nDCG@10 tests). Week 5
    warns that pseudo feedback assumes the top documents are relevant. Here BM25's top 5 are often
@@ -122,4 +136,8 @@ between the sign and Wilcoxon tests does not correct for multiple comparisons.
 - Default parameters only; tuning (e.g. BM25 b, fusion weight, μ) would need separate tuning
   questions to avoid overfitting.
 - Labels cover every copy of a section across bill versions, so listing several versions of the
-  same section is rewarded here; the app may still want to group them.
+  same section is rewarded here (it raises nDCG and recall); the app may still want to group them.
+- Semantic search scores a section by its best chunk, so long sections, with more chunks, get
+  more chances at a high score: a length bias that keyword models normalize for.
+- λ=0.1 for Jelinek-Mercer is a common default for short keyword queries; these questions are full
+  sentences, where a larger λ often works better. It was not tuned.

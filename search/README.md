@@ -113,7 +113,7 @@ Notes for the app:
 | `method` | Model (CS410 week) |
 | --- | --- |
 | `tfidf` | Vector space model with pivoted length normalization, b=0.2 (Week 2) |
-| `bm25` | Okapi BM25, k1=1.2, b=0.75 (Week 2) |
+| `bm25` | BM25, k1=1.2, b=0.75, lecture IDF log((M+1)/df) (Week 2) |
 | `bm25plus` | BM25+ (BM25 with lower-bounded TF, delta=1) (Week 2) |
 | `ql_jm` | Query likelihood, Jelinek-Mercer smoothing, λ=0.1 (Week 4) |
 | `ql_dirichlet` | Query likelihood, Dirichlet prior smoothing, μ=2000 (Week 4) |
@@ -121,9 +121,10 @@ Notes for the app:
 | `semantic` | `bge-small-en-v1.5` embeddings over 200-word chunks (50 overlap), best chunk per section |
 | `hybrid` | Reciprocal rank fusion (k=60) of `bm25` and `semantic` (default) |
 
-All keyword methods share one inverted index over heading (counted twice, a simple BM25F-style
-field weight) + section text, tokenized as lowercase words, stopwords removed, Porter stemming.
-Parameters are the standard defaults from the lectures/literature, not tuned on our test questions.
+All keyword methods share one inverted index over heading (repeated twice, a simple heading
+boost rather than true BM25F) + section text, tokenized as lowercase words, stopwords removed,
+Porter stemming. Parameters are the standard defaults from the lectures/literature, not tuned on
+our test questions.
 
 ## Re-running the evaluation
 
