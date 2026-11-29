@@ -30,7 +30,7 @@ Already have PostgreSQL 17 locally instead? Run `python3 scripts/restore_databas
 [database/README.md](../database/README.md)) and point search at it with
 `SEARCH_DATABASE_URL=postgresql://<user>@localhost:5432/billbridge_shared`.
 
-The first `semantic`/`hybrid` query downloads the embedding model (internet needed once) (`BAAI/bge-small-en-v1.5`, about
+The first `semantic`/`hybrid` query downloads the embedding model, which needs internet once (`BAAI/bge-small-en-v1.5`, about
 70 MB) and embeds all sections (about a minute). Both are cached in `./.cache/search/` (git-ignored;
 change with `SEARCH_CACHE_DIR`), so later starts take about a second. Delete that folder to reset.
 
@@ -120,7 +120,7 @@ Notes for the app:
 | `bm25plus` | BM25+ (BM25 with lower-bounded TF, delta=1) (Week 2) |
 | `ql_jm` | Query likelihood, Jelinek-Mercer smoothing, lambda=0.1 (Week 4) |
 | `ql_dirichlet` | Query likelihood, Dirichlet prior smoothing, mu=2000 (Week 4) |
-| `bm25_prf` | BM25 with Rocchio pseudo-relevance feedback: top 5, alpha=1, beta=0.5, +10 terms (Week 5) |
+| `bm25_prf` | BM25 with Rocchio-style pseudo-relevance feedback (our adaptation of the Week 5 idea): top 5, alpha=1, beta=0.5, +10 terms |
 | `semantic` | `bge-small-en-v1.5` embeddings over 200-word chunks (50 overlap), best chunk per section |
 | `hybrid` | Reciprocal rank fusion (k=60) of `bm25` and `semantic` (default) |
 

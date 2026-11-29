@@ -43,7 +43,7 @@ performance. Details below.
   (commit 6f01175) reported BM25 nDCG@10 0.534; the final run gives 0.491. The drop comes from
   both changes together, not from stemming alone (finding 6 compares stemming on and off with the
   final IDF). The weaker baseline also changed the significance results: in 6f01175, hybrid vs
-  BM25 had sign test p=0.049 and Wilcoxon p=0.118, and semantic vs BM25 had sign test p=0.078.
+  BM25 had sign test p=0.049 and Wilcoxon p=0.118, and semantic vs BM25 had sign test p=0.078 and Wilcoxon p=0.251.
   With the final BM25 they are 0.019 / 0.042 and 0.041 / 0.083.
 - **Determinism**: two full runs, one from an empty cache with a fresh model download, produced
   byte-identical `runs.csv`.
@@ -55,7 +55,7 @@ performance. Details below.
 | bm25plus | BM25+, delta=1 (Week 2) |
 | ql_jm | Query likelihood, Jelinek-Mercer, lambda=0.1 (Week 4) |
 | ql_dirichlet | Query likelihood, Dirichlet prior, mu=2000 (Week 4) |
-| bm25_prf | BM25 + Rocchio pseudo-relevance feedback, top 5, alpha=1, beta=0.5, gamma=0, +10 terms (Week 5) |
+| bm25_prf | BM25 with Rocchio-style pseudo-relevance feedback (our adaptation of the Week 5 idea, which the lecture shows for the vector space model), top 5, alpha=1, beta=0.5, gamma=0, +10 terms |
 | semantic | Dense embeddings, cosine similarity |
 | hybrid | Reciprocal rank fusion (k=60) of bm25 + semantic, equal weights (the default) |
 
@@ -127,11 +127,11 @@ Bonferroni correction over all 32 (cutoff 0.05/32, about 0.0016), none of them i
    from 0.627 to 0.118, Q28 from 1.000 to 0.472). We did not tune the weight on the test
    questions. Fusing the stronger keyword model (ql_jm) was not tested.
 4. **Pseudo-relevance feedback scored lower** (worse on 11 questions, better on 1;
-   p<0.05 under both unadjusted nDCG@10 tests). Week 5
-   warns that pseudo feedback assumes the top documents are relevant. Here BM25's top 5 are often
-   wrong, and they are redundant: in 8 of 30 questions the five feedback sections cover at most
-   two distinct headings (the same section in several bill versions), so the expansion terms
-   amplify one topic, often the wrong one.
+   p<0.05 under both unadjusted nDCG@10 tests). Week 5 warns that pseudo feedback assumes the
+   top documents are relevant. We did not find one clear cause. In 8 of 30 questions the five
+   feedback sections cover at most two distinct headings (the same section in several bill
+   versions), but only 4 of the 11 losses (Q12, Q20, Q24, Q25) are among those 8, and 4 of the 8
+   did not get worse.
 5. **BM25+ did not help.** Its lower bound favors long sections that mention query words in
    passing; the corpus mixes 1-line sections with 77k-character ones.
 6. **Stemming is not decisive.** Without stemming, BM25 scores 0.549 and QL-JM 0.497; with Porter,
