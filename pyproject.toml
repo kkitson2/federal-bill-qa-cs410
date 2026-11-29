@@ -21,7 +21,7 @@ build-backend = "hatchling.build"
 testpaths = ["tests"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["billbridge_data", "ingestion", "staging", "intermediate", "curated", "search"]
+packages = ["billbridge_data", "ingestion", "staging", "intermediate", "curated", "search", "answer"]
 
 [tool.uv]
-cache-keys = [{ file = "pyproject.toml" }, { file = "billbridge_data/**/*.py" }, { file = "billbridge_data/**/*.sql" }, { file = "ingestion/**/*.py" }, { file = "staging/**/*.py" }, { file = "intermediate/**/*.py" }, { file = "curated/**/*.py" }, { file = "search/**/*.py" }]
+cache-keys = [{ file = "pyproject.toml" }, { file = "billbridge_data/**/*.py" }, { file = "billbridge_data/**/*.sql" }, { file = "ingestion/**/*.py" }, { file = "staging/**/*.py" }, { file = "intermediate/**/*.py" }, { file = "curated/**/*.py" }, { file = "search/**/*.py" }, { file = "answer/**/*.py" }]
