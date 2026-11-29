@@ -6,7 +6,8 @@
     GET  /search?q=<question>&k=5&method=hybrid    -> {"question", "method", "k", "results": [...]}
     POST /search  {"question": "...", "k": 5, "method": "hybrid"}   (same response)
 
-Errors return {"error": "..."} with status 400 (bad input), 404 (unknown path) or 500.
+Errors return {"error": "..."} with status 400 (bad input), 404 (unknown path), 405 (wrong
+method, e.g. POST /health or PUT /search) or 500.
 Binds to 127.0.0.1 by default: it is a local development service with no authentication.
 """
 
@@ -96,10 +97,14 @@ def make_handler(searcher: Searcher):
                 return data
             self._handle(body)
 
-        def _method_not_allowed(self) -> None:
-            self._send(HTTPStatus.METHOD_NOT_ALLOWED, {"error": f"{self.command} is not supported; use GET or POST"})
+        def _other_method(self) -> None:
+            path = urlparse(self.path).path.rstrip("/") or "/"
+            if path in ("/health", "/search"):
+                self._send(HTTPStatus.METHOD_NOT_ALLOWED, {"error": f"{self.command} is not supported; use GET or POST"})
+            else:
+                self._send(HTTPStatus.NOT_FOUND, {"error": f"No route {self.command} {path}"})
 
-        do_PUT = do_DELETE = do_PATCH = _method_not_allowed  # noqa: N815
+        do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _other_method  # noqa: N815
 
         def log_message(self, fmt: str, *args) -> None:
             log.info("%s - %s", self.address_string(), fmt % args)

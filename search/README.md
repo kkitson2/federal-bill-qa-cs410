@@ -82,8 +82,8 @@ uv run --no-editable python -m search.example --http http://127.0.0.1:8410   # s
 ```
 
 Response: `{"question": ..., "method": ..., "k": ..., "results": [<result>, ...]}`, each result
-with the fields below. Errors: `{"error": "..."}` with status 400 (bad input), 404 (unknown path)
-or 500. The server binds to 127.0.0.1 and has no authentication: it is a local service for the app
+with the fields below. Errors: `{"error": "..."}` with status 400 (bad input), 404 (unknown path),
+405 (wrong method, e.g. POST /health) or 500. The server binds to 127.0.0.1 and has no authentication: it is a local service for the app
 to call, not something to expose to the internet.
 
 ## Result fields

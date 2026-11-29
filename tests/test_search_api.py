@@ -190,15 +190,23 @@ def test_http_errors(server, path, body, code):
     assert status == code and "error" in payload
 
 
-@pytest.mark.parametrize("method", ["PUT", "DELETE", "PATCH"])
-def test_http_other_methods_get_json_405(server, method):
-    request = urllib.request.Request(server + "/health", method=method)
+@pytest.mark.parametrize("method", ["PUT", "DELETE", "PATCH", "OPTIONS"])
+@pytest.mark.parametrize("path, code", [("/health", 405), ("/search", 405), ("/x", 404)])
+def test_http_other_methods_get_json_errors(server, method, path, code):
+    request = urllib.request.Request(server + path, method=method)
     try:
         urllib.request.urlopen(request, timeout=5)
         status, payload = 200, {}
     except urllib.error.HTTPError as error:
         status, payload = error.code, json.load(error)
-    assert status == 405 and "error" in payload
+    assert status == code and "error" in payload
+
+
+def test_http_head_gets_405_not_501(server):
+    request = urllib.request.Request(server + "/health", method="HEAD")
+    with pytest.raises(urllib.error.HTTPError) as error:
+        urllib.request.urlopen(request, timeout=5)
+    assert error.value.code == 405
 
 
 def test_http_negative_content_length_is_rejected(server):

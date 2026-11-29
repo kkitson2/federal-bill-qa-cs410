@@ -94,7 +94,8 @@ class SemanticIndex:
 
     def _load_or_embed(self, cache: Path):
         np = self._np
-        # The key covers the model file too, so a different model never reuses old section vectors.
+        # The key includes the model revision, so a different model never reuses old section vectors
+        # (the files of that revision are checked by check_pinned_model).
         key = hashlib.sha256("\x00".join([self.model_name, self.model_revision, *self.chunks]).encode()).hexdigest()[:16]
         path = cache / f"{self.model_name.replace('/', '__')}-{key}.npy"
         if path.exists():
