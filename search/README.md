@@ -130,7 +130,8 @@ Notes for the app:
 All keyword methods share one inverted index over the heading added twice in front of the section
 text (the text already starts with the heading, so it appears three times; a simple boost, not
 true BM25F), tokenized as lowercase words, stopwords removed,
-Porter stemming. Parameters are the standard defaults from the lectures/literature, not tuned on
+Porter stemming. The heading weight of 2 is our own choice, not a lecture default, and was not
+tuned. The other parameters are the standard defaults from the lectures/literature, not tuned on
 our test questions.
 
 ## Re-running the evaluation

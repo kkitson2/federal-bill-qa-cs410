@@ -190,6 +190,17 @@ def test_http_errors(server, path, body, code):
     assert status == code and "error" in payload
 
 
+@pytest.mark.parametrize("method", ["PUT", "DELETE", "PATCH"])
+def test_http_other_methods_get_json_405(server, method):
+    request = urllib.request.Request(server + "/health", method=method)
+    try:
+        urllib.request.urlopen(request, timeout=5)
+        status, payload = 200, {}
+    except urllib.error.HTTPError as error:
+        status, payload = error.code, json.load(error)
+    assert status == 405 and "error" in payload
+
+
 def test_http_negative_content_length_is_rejected(server):
     import http.client
     host, port = server.removeprefix("http://").split(":")
@@ -200,3 +211,44 @@ def test_http_negative_content_length_is_rejected(server):
     response = conn.getresponse()
     assert response.status == 400
     conn.close()
+
+
+# --- Pinned embedding model -------------------------------------------------------------------
+
+def _fake_model_repo(root, revision, files):
+    from search import semantic
+    repo = root / semantic.MODEL_REPO_DIR
+    (repo / "refs").mkdir(parents=True)
+    (repo / "refs" / "main").write_text(revision)
+    snap = repo / "snapshots" / revision
+    snap.mkdir(parents=True)
+    for name, data in files.items():
+        (snap / name).write_bytes(data)
+    return repo
+
+
+def test_pinned_model_accepts_only_the_loaded_pinned_snapshot(tmp_path, monkeypatch):
+    import hashlib
+    from search import semantic
+    files = {"model_optimized.onnx": b"model", "tokenizer.json": b"tok"}
+    monkeypatch.setattr(semantic, "MODEL_FILES_SHA256", {n: hashlib.sha256(d).hexdigest() for n, d in files.items()})
+    monkeypatch.setattr(semantic, "MODEL_REVISION", "rev1")
+    repo = _fake_model_repo(tmp_path, "rev1", files)
+    assert semantic.check_pinned_model(tmp_path) == "rev1"
+    # a newer upstream revision that refs/main points to is refused, even though rev1 is still on disk
+    (repo / "snapshots" / "rev2").mkdir()
+    for name in files:
+        (repo / "snapshots" / "rev2" / name).write_bytes(b"other")
+    (repo / "refs" / "main").write_text("rev2")
+    with pytest.raises(RuntimeError, match="not the pinned version"):
+        semantic.check_pinned_model(tmp_path)
+
+
+def test_pinned_model_refuses_changed_file(tmp_path, monkeypatch):
+    import hashlib
+    from search import semantic
+    monkeypatch.setattr(semantic, "MODEL_FILES_SHA256", {"tokenizer.json": hashlib.sha256(b"tok").hexdigest()})
+    monkeypatch.setattr(semantic, "MODEL_REVISION", "rev1")
+    _fake_model_repo(tmp_path, "rev1", {"tokenizer.json": b"changed"})
+    with pytest.raises(RuntimeError, match="tokenizer.json has a different sha256"):
+        semantic.check_pinned_model(tmp_path)

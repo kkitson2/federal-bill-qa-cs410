@@ -96,6 +96,11 @@ def make_handler(searcher: Searcher):
                 return data
             self._handle(body)
 
+        def _method_not_allowed(self) -> None:
+            self._send(HTTPStatus.METHOD_NOT_ALLOWED, {"error": f"{self.command} is not supported; use GET or POST"})
+
+        do_PUT = do_DELETE = do_PATCH = _method_not_allowed  # noqa: N815
+
         def log_message(self, fmt: str, *args) -> None:
             log.info("%s - %s", self.address_string(), fmt % args)
 
