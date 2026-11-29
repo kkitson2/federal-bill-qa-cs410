@@ -16,7 +16,7 @@ your machine: PostgreSQL runs in the container defined in `compose.yaml` and lis
 ```sh
 uv sync --python 3.11 --no-editable --group search   # Python deps, incl. fastembed + numpy
 
-docker compose up -d db                               # PostgreSQL 17
+docker compose up -d --wait db                        # PostgreSQL 17, waits until ready
 docker compose cp database/billbridge.dump db:/tmp/billbridge.dump
 docker compose exec -T db createdb -U billbridge billbridge_shared
 docker compose exec -T db pg_restore -U billbridge -d billbridge_shared \
@@ -30,7 +30,7 @@ Already have PostgreSQL 17 locally instead? Run `python3 scripts/restore_databas
 [database/README.md](../database/README.md)) and point search at it with
 `SEARCH_DATABASE_URL=postgresql://<user>@localhost:5432/billbridge_shared`.
 
-The first `semantic`/`hybrid` query downloads the embedding model (`BAAI/bge-small-en-v1.5`, about
+The first `semantic`/`hybrid` query downloads the embedding model (internet needed once) (`BAAI/bge-small-en-v1.5`, about
 70 MB) and embeds all sections (about a minute). Both are cached in `./.cache/search/` (git-ignored;
 change with `SEARCH_CACHE_DIR`), so later starts take about a second. Delete that folder to reset.
 
@@ -105,7 +105,10 @@ Notes for the app:
   `version_label`s; group or de-duplicate them in the UI if you want.
 - Keyword methods return only sections containing at least one query word, so they can return
   fewer than `k` results (or none). `semantic` and `hybrid` always return `k`.
-- Bill text is not necessarily enacted law.
+- Bill text is not necessarily enacted law, and the data only has each bill's own status: the text
+  of HR 7521 and HR 7520 was enacted inside Public Law 118-50 (April 2024).
+- 48 sections are struck-out text marked `[DELETED]` at the start; hide or label them.
+- Bill numbers and section numbers are not indexed, so searching for "HR 7521" finds nothing.
 - Sections can be long (up to ~77k characters); trim `text` for display or prompts.
 
 ## Methods
@@ -115,9 +118,9 @@ Notes for the app:
 | `tfidf` | Vector space model with pivoted length normalization, b=0.2 (Week 2) |
 | `bm25` | BM25, k1=1.2, b=0.75, lecture IDF log((M+1)/df) (Week 2) |
 | `bm25plus` | BM25+ (BM25 with lower-bounded TF, delta=1) (Week 2) |
-| `ql_jm` | Query likelihood, Jelinek-Mercer smoothing, λ=0.1 (Week 4) |
-| `ql_dirichlet` | Query likelihood, Dirichlet prior smoothing, μ=2000 (Week 4) |
-| `bm25_prf` | BM25 with Rocchio pseudo-relevance feedback: top 5, α=1, β=0.5, +10 terms (Week 5) |
+| `ql_jm` | Query likelihood, Jelinek-Mercer smoothing, lambda=0.1 (Week 4) |
+| `ql_dirichlet` | Query likelihood, Dirichlet prior smoothing, mu=2000 (Week 4) |
+| `bm25_prf` | BM25 with Rocchio pseudo-relevance feedback: top 5, alpha=1, beta=0.5, +10 terms (Week 5) |
 | `semantic` | `bge-small-en-v1.5` embeddings over 200-word chunks (50 overlap), best chunk per section |
 | `hybrid` | Reciprocal rank fusion (k=60) of `bm25` and `semantic` (default) |
 

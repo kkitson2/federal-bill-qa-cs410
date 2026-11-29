@@ -15,10 +15,12 @@ planned tests, per-question nDCG@10). Re-run: [search/README.md](../search/READM
 | Keyword baseline | Highest score | Default method |
 
 Semantic retrieval scored highest on these plain-language questions, ahead of every keyword
-model on every measure. Hybrid fuses semantic with BM25 so that exact terms (bill names, section
-numbers, defined terms) can still match; these questions rarely test that, so this benefit is
-expected rather than measured. Hybrid remains the chosen default, although semantic scored higher
-on every measure. Its nDCG@10 improvement over BM25 has p<0.05 under both unadjusted tests;
+model on every measure. Hybrid fuses semantic with BM25 so that exact legal wording (defined
+terms such as "data broker") can still match; these questions rarely test that, so this benefit
+is expected rather than measured. Bill numbers and section numbers are not in the keyword index,
+so they cannot be searched by any method. Hybrid remains the chosen default, although semantic
+scored higher on every measure. Its nDCG@10 improvement over BM25 has p<0.05 under both
+unadjusted tests, but only after two changes made once early results were visible (see Setup);
 neither test detected a difference between hybrid and semantic. This does not establish equal
 performance. Details below.
 
@@ -34,12 +36,15 @@ performance. Details below.
   `Qdrant/bge-small-en-v1.5-onnx-Q@aa8f8b06`, sha256 `51f1bd0a...f2431`); 200-word chunks with
   50-word overlap, heading prefixed, section = best chunk.
 - **Parameters**: standard lecture/literature defaults. The 30 questions are our only test set,
-  so no parameter was tuned on them. Two changes came after early results were visible, both to
-  follow the course: the ad-hoc suffix stripper of the first version was replaced by the
-  standard Porter stemmer, and BM25's IDF changed from the Lucene form
-  log(1 + (M - df + 0.5)/(df + 0.5)) to the lecture form log((M+1)/df). Early runs reported BM25
-  nDCG@10 0.534; the final run gives 0.491. The drop comes from both changes together, not from
-  stemming alone (finding 6 compares stemming on and off with the final IDF).
+  so no parameter was tuned on them. Two changes came after early results were visible: the
+  ad-hoc suffix stripper of the first version was replaced by the standard Porter stemmer (the
+  lectures recommend stemming but do not name an algorithm), and BM25's IDF changed from the
+  Lucene form log(1 + (M - df + 0.5)/(df + 0.5)) to the lecture form log((M+1)/df). Early runs
+  (commit 6f01175) reported BM25 nDCG@10 0.534; the final run gives 0.491. The drop comes from
+  both changes together, not from stemming alone (finding 6 compares stemming on and off with the
+  final IDF). The weaker baseline also changed the significance results: in 6f01175, hybrid vs
+  BM25 had sign test p=0.049 and Wilcoxon p=0.118, and semantic vs BM25 had sign test p=0.078.
+  With the final BM25 they are 0.019 / 0.042 and 0.041 / 0.083.
 - **Determinism**: two full runs, one from an empty cache with a fresh model download, produced
   byte-identical `runs.csv`.
 
@@ -48,9 +53,9 @@ performance. Details below.
 | tfidf | Pivoted length normalization VSM, b=0.2 (Week 2) |
 | bm25 | BM25, k1=1.2, b=0.75, lecture IDF log((M+1)/df) (Week 2) |
 | bm25plus | BM25+, delta=1 (Week 2) |
-| ql_jm | Query likelihood, Jelinek-Mercer, λ=0.1 (Week 4) |
-| ql_dirichlet | Query likelihood, Dirichlet prior, μ=2000 (Week 4) |
-| bm25_prf | BM25 + Rocchio pseudo-relevance feedback, top 5, α=1, β=0.5, γ=0, +10 terms (Week 5) |
+| ql_jm | Query likelihood, Jelinek-Mercer, lambda=0.1 (Week 4) |
+| ql_dirichlet | Query likelihood, Dirichlet prior, mu=2000 (Week 4) |
+| bm25_prf | BM25 + Rocchio pseudo-relevance feedback, top 5, alpha=1, beta=0.5, gamma=0, +10 terms (Week 5) |
 | semantic | Dense embeddings, cosine similarity |
 | hybrid | Reciprocal rank fusion (k=60) of bm25 + semantic, equal weights (the default) |
 
@@ -84,11 +89,10 @@ Planned paired tests on per-question nDCG@10 (two-sided; AP results are in compa
 | hybrid vs bm25 | +0.115 | 15 / 4 / 11 | **0.019** | **0.042** |
 | hybrid vs semantic | -0.038 | 6 / 9 / 15 | 0.607 | 0.426 |
 
-These eight method comparisons use unadjusted p-values. Testing multiple comparisons increases
-the chance of false positives, so treat the significance results as exploratory. Agreement
-between the sign and Wilcoxon tests does not correct for multiple comparisons. Against a
-Bonferroni cutoff of 0.05/8 = 0.00625, only the bm25_prf Wilcoxon test (p=0.005) is below it. Its
-sign test (p=0.0063) is just above.
+All p-values are unadjusted. In total 32 were computed (8 comparisons, 2 measures, 2 tests), and
+testing that many increases the chance of false positives, so treat the significance results as
+exploratory. Agreement between the sign and Wilcoxon tests does not correct for this. With a
+Bonferroni correction over all 32 (cutoff 0.05/32, about 0.0016), none of them is significant.
 
 ## Findings
 
@@ -115,9 +119,9 @@ sign test (p=0.0063) is just above.
    were added) already describes the system as "BM25 + semantic search + RRF". We did not switch
    the default after seeing these results: picking the method with the best score on our only
    test set would be tuning on it, and a fair choice needs separate questions. The reason to keep BM25 in the
-   fusion is exact-term matching (bill names, section numbers, defined terms) that real users
-   will type. These plain-language questions rarely test it, so that benefit is not measured
-   here. BM25 beats hybrid on 4 questions (Q02, Q12, Q13, Q24), so fusion does not always keep a
+   fusion is exact matching of legal wording (defined terms) that real users may type. These
+   plain-language questions rarely test it, so that benefit is not measured here. Bill numbers
+   and section numbers are not indexed at all (BM25 returns nothing for "HR 7521"). BM25 beats hybrid on 4 questions (Q02, Q12, Q13, Q24), so fusion does not always keep a
    keyword win; on Q12, where BM25 scores 0.560, semantic and hybrid both score 0. Equal-weight
    fusion also costs several questions where semantic is strong (Q26 from 0.876 to 0.103, Q21
    from 0.627 to 0.118, Q28 from 1.000 to 0.472). We did not tune the weight on the test
@@ -142,11 +146,15 @@ sign test (p=0.0063) is just above.
 ## Limits
 
 - 30 questions is a small test set; both performance estimates and significance results are uncertain.
-- Default parameters only; tuning (e.g. BM25 b, fusion weight, μ) would need separate tuning
+- Default parameters only; tuning (e.g. BM25 b, fusion weight, mu) would need separate tuning
   questions to avoid overfitting.
-- Labels cover every copy of a section across bill versions, so listing several versions of the
-  same section is rewarded here (it raises nDCG and recall); the app may still want to group them.
+- Labels cover every kept copy of a section across bill versions (struck-out [DELETED] copies are
+  excluded), so listing several versions of the same section is rewarded here; the app may still
+  want to group them. The search itself can return the 48 [DELETED] sections.
 - Semantic search scores a section by its best chunk, so long sections, with more chunks, get
   more chances at a high score: a length bias that keyword models normalize for.
-- λ=0.1 for Jelinek-Mercer is a common default for short keyword queries; these questions are full
-  sentences, where a larger λ often works better. It was not tuned.
+- lambda=0.1 for Jelinek-Mercer is a common default for short keyword queries; these questions are
+  full sentences, where a larger lambda often works better. It was not tuned.
+- The corpus only records each bill's own latest action. The text of HR 7521 and HR 7520 was
+  enacted as Divisions H and I of Public Law 118-50 (April 2024), so "not law" cannot be read off
+  this data.
