@@ -48,7 +48,7 @@ def load_sections(url: str | None = None) -> list[Section]:
     except psycopg.Error as error:
         raise RuntimeError(
             "Could not read intermediate.sections. Is the database running and restored? "
-            "(`docker compose up -d db`, see search/README.md; or set SEARCH_DATABASE_URL). "
+            "(`docker compose up -d --wait db`, see search/README.md; or set SEARCH_DATABASE_URL). "
             f"Driver said: {str(error).strip().splitlines()[0] if str(error).strip() else type(error).__name__}"
         ) from error
     if not rows:
