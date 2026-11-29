@@ -202,11 +202,21 @@ def test_http_other_methods_get_json_errors(server, method, path, code):
     assert status == code and "error" in payload
 
 
-def test_http_head_gets_405_not_501(server):
+def test_http_head_is_get_without_body(server):
     request = urllib.request.Request(server + "/health", method="HEAD")
+    with urllib.request.urlopen(request, timeout=5) as response:
+        assert response.status == 200 and response.read() == b""
+        assert int(response.headers["Content-Length"]) > 0
+
+
+@pytest.mark.parametrize("path, method, allow", [
+    ("/health", "POST", "GET, HEAD"), ("/health", "PUT", "GET, HEAD"), ("/search", "DELETE", "GET, HEAD, POST")])
+def test_http_405_has_allow_header(server, path, method, allow):
+    data = b"{}" if method == "POST" else None
+    request = urllib.request.Request(server + path, data=data, method=method)
     with pytest.raises(urllib.error.HTTPError) as error:
         urllib.request.urlopen(request, timeout=5)
-    assert error.value.code == 405
+    assert error.value.code == 405 and error.value.headers["Allow"] == allow
 
 
 def test_http_negative_content_length_is_rejected(server):
