@@ -104,10 +104,13 @@ Notes for the app:
   near-identical results can sit next to each other. They have different `section_id`s and
   `version_label`s; group or de-duplicate them in the UI if you want.
 - Keyword methods return only sections containing at least one query word, so they can return
-  fewer than `k` results (or none). `semantic` and `hybrid` always return `k`.
+  fewer than `k` results (or none). `semantic` and `hybrid` always return `k`, even for a
+  nonsense or non-English question, so do not treat the top result as an answer by itself.
 - Bill text is not necessarily enacted law, and the data only has each bill's own status: the text
   of HR 7521 and HR 7520 was enacted inside Public Law 118-50 (April 2024).
 - 48 sections are struck-out text marked `[DELETED]` at the start; hide or label them.
+- 12 `document_context` records (not bill sections) are indexed and can be returned. Questions
+  longer than the model's 512-token limit are cut off.
 - Bill numbers and section numbers are not indexed, so searching for "HR 7521" finds nothing.
 - Sections can be long (up to ~77k characters); trim `text` for display or prompts.
 
@@ -124,8 +127,9 @@ Notes for the app:
 | `semantic` | `bge-small-en-v1.5` embeddings over 200-word chunks (50 overlap), best chunk per section |
 | `hybrid` | Reciprocal rank fusion (k=60) of `bm25` and `semantic` (default) |
 
-All keyword methods share one inverted index over heading (counted twice, a simple heading
-boost rather than true BM25F) + section text, tokenized as lowercase words, stopwords removed,
+All keyword methods share one inverted index over the heading added twice in front of the section
+text (the text already starts with the heading, so it appears three times; a simple boost, not
+true BM25F), tokenized as lowercase words, stopwords removed,
 Porter stemming. Parameters are the standard defaults from the lectures/literature, not tuned on
 our test questions.
 
@@ -135,7 +139,7 @@ our test questions.
 uv run --no-editable python -m search run-eval --out results/runs.csv        # 30 questions x 8 methods, top 10
 python3 eval/score.py --labels eval/labels.csv --results results/runs.csv     # Group 1's scorer
 uv run --no-editable python -m search.compare --out results/comparison.md    # all measures + significance tests
-uv run --no-editable python -m pytest -q                                      # tests (no database needed)
+uv run --no-editable python -m pytest -q                                      # tests; the real-data ones skip without the database
 ```
 
 `run-eval` is deterministic: two runs, including one with a fresh model download, give byte-identical CSVs.

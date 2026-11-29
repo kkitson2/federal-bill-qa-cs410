@@ -28,8 +28,11 @@ performance. Details below.
 
 - **Corpus**: 408 records of `intermediate.sections` (20 bills, 39 versions), snapshot
   `ec140f4e...` from `database/manifest.json`.
-- **Keyword index**: heading counted twice (a simple heading boost; unlike true BM25F it also
-  lengthens the document and has no per-field length normalization) + section text, lowercase words,
+- **Keyword index**: the heading is added twice in front of the section text (a simple heading
+  boost; unlike true BM25F it also lengthens the document and has no per-field length
+  normalization). Every section text already starts with its number and heading, so a heading
+  appears three times in total. The weight of 2 is our own choice, not a lecture default, and was
+  not tuned. Then lowercase words,
   stopwords removed, Porter stemmer (agrees with NLTK's original-algorithm Porter on every corpus
   word longer than two letters).
 - **Embeddings**: `BAAI/bge-small-en-v1.5` via fastembed (ONNX file
@@ -45,6 +48,15 @@ performance. Details below.
   final IDF). The weaker baseline also changed the significance results: in 6f01175, hybrid vs
   BM25 had sign test p=0.049 and Wilcoxon p=0.118, and semantic vs BM25 had sign test p=0.078 and Wilcoxon p=0.251.
   With the final BM25 they are 0.019 / 0.042 and 0.041 / 0.083.
+- **Other choices checked against the test questions or fixed later**: in the first version the
+  bill title was left out of the keyword index after a quick check showed it lowered nDCG on
+  these questions. With the final code the effect is small (BM25 nDCG@10 0.494 with the title,
+  0.491 without), and the title stays out. On 29 Nov a code audit found that `bm25_prf` gave the
+  original query terms an extra idf factor, so it did not match "BM25 plus feedback"; it now maps
+  the Rocchio update back to BM25 query counts, and with beta=0 it ranks exactly like `bm25`
+  (tested). Before the fix it scored nDCG@10 0.416 (worse than BM25 on 11 questions, sign test
+  p=0.006, Wilcoxon p=0.005); after the fix 0.468, with no difference detected. Only `bm25_prf`
+  changed.
 - **Determinism**: two full runs, one from an empty cache with a fresh model download, produced
   byte-identical `runs.csv`.
 
@@ -68,7 +80,7 @@ performance. Details below.
 | bm25plus | 0.244 | 0.220 | 0.160 | 0.569 | 0.375 | 0.016 | 0.429 | 0.347 | 0.386 | 0.440 |
 | ql_jm | 0.278 | 0.240 | 0.180 | 0.657 | 0.476 | 0.050 | 0.548 | 0.448 | 0.477 | 0.543 |
 | ql_dirichlet | 0.233 | 0.227 | 0.180 | 0.632 | 0.393 | 0.039 | 0.445 | 0.340 | 0.385 | 0.470 |
-| bm25_prf | 0.200 | 0.207 | 0.163 | 0.577 | 0.351 | 0.014 | 0.383 | 0.282 | 0.339 | 0.416 |
+| bm25_prf | 0.222 | 0.240 | 0.173 | 0.616 | 0.398 | 0.022 | 0.443 | 0.318 | 0.412 | 0.468 |
 | **semantic** | **0.367** | **0.280** | **0.203** | **0.737** | **0.547** | **0.113** | **0.683** | **0.567** | **0.567** | **0.644** |
 | **hybrid** | 0.322 | 0.260 | 0.180 | 0.680 | 0.527 | 0.077 | 0.655 | 0.538 | 0.547 | 0.606 |
 
@@ -84,7 +96,7 @@ Planned paired tests on per-question nDCG@10 (two-sided; AP results are in compa
 | bm25plus vs bm25 | -0.050 | 2 / 9 / 19 | 0.065 | 0.109 |
 | ql_jm vs bm25 | +0.053 | 8 / 5 / 17 | 0.581 | 0.081 |
 | ql_dirichlet vs bm25 | -0.020 | 6 / 8 / 16 | 0.791 | 0.802 |
-| bm25_prf vs bm25 | -0.075 | 1 / 11 / 18 | **0.006** | **0.005** |
+| bm25_prf vs bm25 | -0.023 | 2 / 8 / 20 | 0.109 | 0.185 |
 | semantic vs bm25 | +0.154 | 15 / 5 / 10 | **0.041** | 0.083 |
 | hybrid vs bm25 | +0.115 | 15 / 4 / 11 | **0.019** | **0.042** |
 | hybrid vs semantic | -0.038 | 6 / 9 / 15 | 0.607 | 0.426 |
@@ -126,12 +138,11 @@ Bonferroni correction over all 32 (cutoff 0.05/32, about 0.0016), none of them i
    fusion also costs several questions where semantic is strong (Q26 from 0.876 to 0.103, Q21
    from 0.627 to 0.118, Q28 from 1.000 to 0.472). We did not tune the weight on the test
    questions. Fusing the stronger keyword model (ql_jm) was not tested.
-4. **Pseudo-relevance feedback scored lower** (worse on 11 questions, better on 1;
-   p<0.05 under both unadjusted nDCG@10 tests). Week 5 warns that pseudo feedback assumes the
-   top documents are relevant. We did not find one clear cause. In 8 of 30 questions the five
-   feedback sections cover at most two distinct headings (the same section in several bill
-   versions), but only 4 of the 11 losses (Q12, Q20, Q24, Q25) are among those 8, and 4 of the 8
-   did not get worse.
+4. **Pseudo-relevance feedback did not help** (nDCG@10 0.468 vs 0.491 for BM25; worse on 8
+   questions, better on 2; sign test p=0.109, Wilcoxon p=0.185, so no difference was detected).
+   Week 5 warns that pseudo feedback assumes the top documents are relevant. In 8 of 30 questions
+   the five feedback sections cover at most two distinct headings (the same section in several
+   bill versions); we did not find a clear link between that and the losses.
 5. **BM25+ did not help.** Its lower bound favors long sections that mention query words in
    passing; the corpus mixes 1-line sections with 77k-character ones.
 6. **Stemming is not decisive.** Without stemming, BM25 scores 0.549 and QL-JM 0.497; with Porter,
@@ -153,6 +164,9 @@ Bonferroni correction over all 32 (cutoff 0.05/32, about 0.0016), none of them i
   want to group them. The search itself can return the 48 [DELETED] sections.
 - Semantic search scores a section by its best chunk, so long sections, with more chunks, get
   more chances at a high score: a length bias that keyword models normalize for.
+- `semantic` and `hybrid` always return k results, even for a nonsense or non-English question;
+  there is no "no good answer" signal. 12 `document_context` records (not bill sections) are in
+  the index and can be returned. Questions longer than the model's 512-token limit are cut off.
 - lambda=0.1 for Jelinek-Mercer is a common default for short keyword queries; these questions are
   full sentences, where a larger lambda often works better. It was not tuned.
 - The corpus only records each bill's own latest action. The text of HR 7521 and HR 7520 was

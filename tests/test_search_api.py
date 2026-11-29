@@ -182,7 +182,21 @@ def test_http_health_and_search(server):
     ("/search", {"question": ""}, 400), ("/search", {"question": "x", "k": "abc"}, 400),
     ("/search", {"question": "x", "method": "nope"}, 400), ("/search", {"k": 3}, 400),
     ("/search", b"not json", 400), ("/search", b"[1, 2]", 400), ("/missing", None, 404),
+    ("/search", {"question": "x", "k": 5.7}, 400), ("/search", {"question": "x", "k": True}, 400),
+    ("/search?q=x&k=5.7", None, 400), ("/health", {"x": 1}, 405),
 ])
 def test_http_errors(server, path, body, code):
     status, payload = call(server + path, body)
     assert status == code and "error" in payload
+
+
+def test_http_negative_content_length_is_rejected(server):
+    import http.client
+    host, port = server.removeprefix("http://").split(":")
+    conn = http.client.HTTPConnection(host, int(port), timeout=5)
+    conn.putrequest("POST", "/search")
+    conn.putheader("Content-Length", "-1")
+    conn.endheaders()
+    response = conn.getresponse()
+    assert response.status == 400
+    conn.close()

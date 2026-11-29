@@ -18,6 +18,23 @@ DEFAULT_MODEL = "BAAI/bge-small-en-v1.5"
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 CHUNK_WORDS = 200  # well under the model's 512-token limit
 CHUNK_OVERLAP = 50
+# The exact ONNX file our results were produced with (Qdrant/bge-small-en-v1.5-onnx-Q, snapshot
+# aa8f8b06). fastembed downloads the latest snapshot, so we check the file and refuse a different one.
+MODEL_FILE = "model_optimized.onnx"
+MODEL_SHA256 = "51f1bd0addd6e859e42c2c8021a5e5461385bb676a649f4b269aa445449f2431"
+
+
+def model_file_sha256(models_dir: Path) -> str:
+    """sha256 of the downloaded model file; RuntimeError if it is missing or not the pinned file."""
+    found = sorted(models_dir.glob(f"models--Qdrant--bge-small-en-v1.5-onnx-Q/snapshots/*/{MODEL_FILE}"))
+    for path in found:
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if digest == MODEL_SHA256:
+            return digest
+    raise RuntimeError(
+        f"Embedding model file is not the pinned version (expected sha256 {MODEL_SHA256[:12]}...). "
+        f"Found: {[str(p) for p in found] or 'none'}. Delete {models_dir} to download again, or "
+        "update MODEL_SHA256 on purpose and re-run the evaluation.")
 
 
 def cache_dir() -> Path:
@@ -54,11 +71,13 @@ class SemanticIndex:
         self.n_sections = len(sections)
         cache = cache_dir()
         self.model = TextEmbedding(model_name=model, cache_dir=str(cache / "models"))
+        self.model_sha256 = model_file_sha256(cache / "models") if model == DEFAULT_MODEL else ""
         self.vectors = self._load_or_embed(cache)
 
     def _load_or_embed(self, cache: Path):
         np = self._np
-        key = hashlib.sha256("\x00".join([self.model_name, *self.chunks]).encode()).hexdigest()[:16]
+        # The key covers the model file too, so a different model never reuses old section vectors.
+        key = hashlib.sha256("\x00".join([self.model_name, self.model_sha256, *self.chunks]).encode()).hexdigest()[:16]
         path = cache / f"{self.model_name.replace('/', '__')}-{key}.npy"
         if path.exists():
             return np.load(path)

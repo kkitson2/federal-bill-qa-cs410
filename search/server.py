@@ -45,10 +45,11 @@ def make_handler(searcher: Searcher):
             question = params.get("question", params.get("q"))
             k = params.get("k", 5)
             method = params.get("method", DEFAULT_METHOD)
-            try:
+            # Same rule as the Python API: a whole number only (no 5.7, no true/false, no "5.7").
+            if isinstance(k, str) and k.strip().lstrip("-").isdigit():
                 k = int(k)
-            except (TypeError, ValueError):
-                raise BadRequest("k must be an integer") from None
+            if isinstance(k, bool) or not isinstance(k, int):
+                raise BadRequest("k must be an integer")
             if not isinstance(question, str):
                 raise BadRequest("question is required (JSON field 'question' or query parameter 'q')")
             results = searcher.search(question, k=k, method=method)
@@ -61,6 +62,8 @@ def make_handler(searcher: Searcher):
                 if path == "/health" and self.command == "GET":
                     self._send(HTTPStatus.OK, {"status": "ok", "sections": len(searcher.sections),
                                                "methods": list(METHODS), "default_method": DEFAULT_METHOD})
+                elif path == "/health":
+                    self._send(HTTPStatus.METHOD_NOT_ALLOWED, {"error": "use GET /health"})
                 elif path == "/search":
                     self._search(params_from_request())
                 else:
@@ -76,7 +79,12 @@ def make_handler(searcher: Searcher):
 
         def do_POST(self) -> None:  # noqa: N802
             def body() -> dict:
-                length = int(self.headers.get("Content-Length") or 0)
+                try:
+                    length = int(self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    raise BadRequest("bad Content-Length") from None
+                if length < 0:
+                    raise BadRequest("bad Content-Length")
                 if length > MAX_BODY:
                     raise BadRequest("request body too large")
                 try:
