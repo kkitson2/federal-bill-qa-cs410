@@ -182,7 +182,91 @@ def test_http_health_and_search(server):
     ("/search", {"question": ""}, 400), ("/search", {"question": "x", "k": "abc"}, 400),
     ("/search", {"question": "x", "method": "nope"}, 400), ("/search", {"k": 3}, 400),
     ("/search", b"not json", 400), ("/search", b"[1, 2]", 400), ("/missing", None, 404),
+    ("/search", {"question": "x", "k": 5.7}, 400), ("/search", {"question": "x", "k": True}, 400),
+    ("/search?q=x&k=5.7", None, 400), ("/health", {"x": 1}, 405),
 ])
 def test_http_errors(server, path, body, code):
     status, payload = call(server + path, body)
     assert status == code and "error" in payload
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE", "PATCH", "OPTIONS"])
+@pytest.mark.parametrize("path, code", [("/health", 405), ("/search", 405), ("/x", 404)])
+def test_http_other_methods_get_json_errors(server, method, path, code):
+    request = urllib.request.Request(server + path, method=method)
+    try:
+        urllib.request.urlopen(request, timeout=5)
+        status, payload = 200, {}
+    except urllib.error.HTTPError as error:
+        status, payload = error.code, json.load(error)
+    assert status == code and "error" in payload
+
+
+def test_http_head_is_get_without_body(server):
+    request = urllib.request.Request(server + "/health", method="HEAD")
+    with urllib.request.urlopen(request, timeout=5) as response:
+        assert response.status == 200 and response.read() == b""
+        assert int(response.headers["Content-Length"]) > 0
+
+
+@pytest.mark.parametrize("path, method, allow", [
+    ("/health", "POST", "GET, HEAD"), ("/health", "PUT", "GET, HEAD"), ("/search", "DELETE", "GET, HEAD, POST")])
+def test_http_405_has_allow_header(server, path, method, allow):
+    data = b"{}" if method == "POST" else None
+    request = urllib.request.Request(server + path, data=data, method=method)
+    with pytest.raises(urllib.error.HTTPError) as error:
+        urllib.request.urlopen(request, timeout=5)
+    assert error.value.code == 405 and error.value.headers["Allow"] == allow
+
+
+def test_http_negative_content_length_is_rejected(server):
+    import http.client
+    host, port = server.removeprefix("http://").split(":")
+    conn = http.client.HTTPConnection(host, int(port), timeout=5)
+    conn.putrequest("POST", "/search")
+    conn.putheader("Content-Length", "-1")
+    conn.endheaders()
+    response = conn.getresponse()
+    assert response.status == 400
+    conn.close()
+
+
+# --- Pinned embedding model -------------------------------------------------------------------
+
+def _fake_model_repo(root, revision, files):
+    from search import semantic
+    repo = root / semantic.MODEL_REPO_DIR
+    (repo / "refs").mkdir(parents=True)
+    (repo / "refs" / "main").write_text(revision)
+    snap = repo / "snapshots" / revision
+    snap.mkdir(parents=True)
+    for name, data in files.items():
+        (snap / name).write_bytes(data)
+    return repo
+
+
+def test_pinned_model_accepts_only_the_loaded_pinned_snapshot(tmp_path, monkeypatch):
+    import hashlib
+    from search import semantic
+    files = {"model_optimized.onnx": b"model", "tokenizer.json": b"tok"}
+    monkeypatch.setattr(semantic, "MODEL_FILES_SHA256", {n: hashlib.sha256(d).hexdigest() for n, d in files.items()})
+    monkeypatch.setattr(semantic, "MODEL_REVISION", "rev1")
+    repo = _fake_model_repo(tmp_path, "rev1", files)
+    assert semantic.check_pinned_model(tmp_path) == "rev1"
+    # a newer upstream revision that refs/main points to is refused, even though rev1 is still on disk
+    (repo / "snapshots" / "rev2").mkdir()
+    for name in files:
+        (repo / "snapshots" / "rev2" / name).write_bytes(b"other")
+    (repo / "refs" / "main").write_text("rev2")
+    with pytest.raises(RuntimeError, match="not the pinned version"):
+        semantic.check_pinned_model(tmp_path)
+
+
+def test_pinned_model_refuses_changed_file(tmp_path, monkeypatch):
+    import hashlib
+    from search import semantic
+    monkeypatch.setattr(semantic, "MODEL_FILES_SHA256", {"tokenizer.json": hashlib.sha256(b"tok").hexdigest()})
+    monkeypatch.setattr(semantic, "MODEL_REVISION", "rev1")
+    _fake_model_repo(tmp_path, "rev1", {"tokenizer.json": b"changed"})
+    with pytest.raises(RuntimeError, match="tokenizer.json has a different sha256"):
+        semantic.check_pinned_model(tmp_path)

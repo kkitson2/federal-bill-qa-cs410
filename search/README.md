@@ -16,7 +16,7 @@ your machine: PostgreSQL runs in the container defined in `compose.yaml` and lis
 ```sh
 uv sync --python 3.11 --no-editable --group search   # Python deps, incl. fastembed + numpy
 
-docker compose up -d db                               # PostgreSQL 17
+docker compose up -d --wait db                        # PostgreSQL 17, waits until ready
 docker compose cp database/billbridge.dump db:/tmp/billbridge.dump
 docker compose exec -T db createdb -U billbridge billbridge_shared
 docker compose exec -T db pg_restore -U billbridge -d billbridge_shared \
@@ -30,7 +30,7 @@ Already have PostgreSQL 17 locally instead? Run `python3 scripts/restore_databas
 [database/README.md](../database/README.md)) and point search at it with
 `SEARCH_DATABASE_URL=postgresql://<user>@localhost:5432/billbridge_shared`.
 
-The first `semantic`/`hybrid` query downloads the embedding model (`BAAI/bge-small-en-v1.5`, about
+The first `semantic`/`hybrid` query downloads the embedding model, which needs internet once (`BAAI/bge-small-en-v1.5`, about
 70 MB) and embeds all sections (about a minute). Both are cached in `./.cache/search/` (git-ignored;
 change with `SEARCH_CACHE_DIR`), so later starts take about a second. Delete that folder to reset.
 
@@ -64,7 +64,7 @@ searcher.search("...", k=10, method="bm25")       # any method in search.METHODS
 
 Keep one `Searcher` for the life of the app and call `search()` as often as you like, from any
 thread (a few milliseconds per query on a laptop). Invalid input (empty question, `k` outside
-1–100, unknown method) raises `ValueError`; an unreachable or empty database raises `RuntimeError`
+1 to 100, unknown method) raises `ValueError`; an unreachable or empty database raises `RuntimeError`
 with a hint.
 
 ## Use it over HTTP
@@ -82,8 +82,8 @@ uv run --no-editable python -m search.example --http http://127.0.0.1:8410   # s
 ```
 
 Response: `{"question": ..., "method": ..., "k": ..., "results": [<result>, ...]}`, each result
-with the fields below. Errors: `{"error": "..."}` with status 400 (bad input), 404 (unknown path)
-or 500. The server binds to 127.0.0.1 and has no authentication: it is a local service for the app
+with the fields below. Errors: `{"error": "..."}` with status 400 (bad input), 404 (unknown path),
+405 (wrong method, e.g. POST /health) or 500. The server binds to 127.0.0.1 and has no authentication: it is a local service for the app
 to call, not something to expose to the internet.
 
 ## Result fields
@@ -104,8 +104,14 @@ Notes for the app:
   near-identical results can sit next to each other. They have different `section_id`s and
   `version_label`s; group or de-duplicate them in the UI if you want.
 - Keyword methods return only sections containing at least one query word, so they can return
-  fewer than `k` results (or none). `semantic` and `hybrid` always return `k`.
-- Bill text is not necessarily enacted law.
+  fewer than `k` results (or none). `semantic` and `hybrid` always return `k`, even for a
+  nonsense or non-English question, so do not treat the top result as an answer by itself.
+- Bill text is not necessarily enacted law, and the data only has each bill's own status: the text
+  of HR 7521 and HR 7520 was enacted inside Public Law 118-50 (April 2024).
+- 48 sections are struck-out text marked `[DELETED]` at the start; hide or label them.
+- 12 `document_context` records (not bill sections) are indexed and can be returned. Questions
+  longer than the model's 512-token limit are cut off.
+- Bill numbers and section numbers are not indexed, so searching for "HR 7521" finds nothing.
 - Sections can be long (up to ~77k characters); trim `text` for display or prompts.
 
 ## Methods
@@ -113,17 +119,20 @@ Notes for the app:
 | `method` | Model (CS410 week) |
 | --- | --- |
 | `tfidf` | Vector space model with pivoted length normalization, b=0.2 (Week 2) |
-| `bm25` | Okapi BM25, k1=1.2, b=0.75 (Week 2) |
+| `bm25` | BM25, k1=1.2, b=0.75, lecture IDF log((M+1)/df) (Week 2) |
 | `bm25plus` | BM25+ (BM25 with lower-bounded TF, delta=1) (Week 2) |
-| `ql_jm` | Query likelihood, Jelinek-Mercer smoothing, λ=0.1 (Week 4) |
-| `ql_dirichlet` | Query likelihood, Dirichlet prior smoothing, μ=2000 (Week 4) |
-| `bm25_prf` | BM25 with Rocchio pseudo-relevance feedback: top 5, α=1, β=0.5, +10 terms (Week 5) |
+| `ql_jm` | Query likelihood, Jelinek-Mercer smoothing, lambda=0.1 (Week 4) |
+| `ql_dirichlet` | Query likelihood, Dirichlet prior smoothing, mu=2000 (Week 4) |
+| `bm25_prf` | BM25 with Rocchio-style pseudo-relevance feedback (our adaptation of the Week 5 idea): top 5, alpha=1, beta=0.5, +10 terms |
 | `semantic` | `bge-small-en-v1.5` embeddings over 200-word chunks (50 overlap), best chunk per section |
 | `hybrid` | Reciprocal rank fusion (k=60) of `bm25` and `semantic` (default) |
 
-All keyword methods share one inverted index over heading (counted twice, a simple BM25F-style
-field weight) + section text, tokenized as lowercase words, stopwords removed, Porter stemming.
-Parameters are the standard defaults from the lectures/literature, not tuned on our test questions.
+All keyword methods share one inverted index over the heading added twice in front of the section
+text (the text already starts with the heading, so it appears three times; a simple boost, not
+true BM25F), tokenized as lowercase words, stopwords removed,
+Porter stemming. The heading weight of 2 is our own choice, not a lecture default, and was not
+tuned. The other parameters are the standard defaults from the lectures/literature, not tuned on
+our test questions.
 
 ## Re-running the evaluation
 
@@ -131,7 +140,7 @@ Parameters are the standard defaults from the lectures/literature, not tuned on 
 uv run --no-editable python -m search run-eval --out results/runs.csv        # 30 questions x 8 methods, top 10
 python3 eval/score.py --labels eval/labels.csv --results results/runs.csv     # Group 1's scorer
 uv run --no-editable python -m search.compare --out results/comparison.md    # all measures + significance tests
-uv run --no-editable python -m pytest -q                                      # tests (no database needed)
+uv run --no-editable python -m pytest -q                                      # tests; the real-data ones skip without the database
 ```
 
 `run-eval` is deterministic: two runs, including one with a fresh model download, give byte-identical CSVs.
