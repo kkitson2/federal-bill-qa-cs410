@@ -119,8 +119,8 @@ is significant.
    have p>0.05 against BM25. This small test set does not establish equivalent performance. The
    classic models share TF transformation and document-length normalization; query likelihood with
    smoothing is the same story from the probabilistic side (its rank-equivalent form is itself a
-   TF-IDF-and-length-normalization function, and the tests check that it ranks exactly like
-   log p(q|d)).
+   TF-IDF-and-length-normalization function; the tests check on a small example that, for the
+   documents that share a query term, it differs from the full log p(q|d) only by a constant).
 2. **Semantic search scored highest.** Questions are in everyday language while bills use legal
    wording. Semantic search scores higher than BM25 on every measure (nDCG@10 +0.122, MRR 0.68 vs
    0.48, gMAP 4 times higher: fewer complete failures), better on 13 questions and worse on 5, but
@@ -133,7 +133,7 @@ is significant.
 3. **We kept hybrid as the default, although semantic scored higher.** Hybrid scores above BM25
    (nDCG@10 +0.088, better on 12 questions, worse on 4; sign test p=0.077, Wilcoxon p=0.083; on AP
    sign test p=0.019, Wilcoxon p=0.061). Semantic scored higher than hybrid on every measure, and
-   neither test detected a difference between them (p from 0.4 to 0.6), which does not prove the
+   neither test detected a difference between them (p between 0.44 and 0.61), which does not prove the
    methods are equivalent. Hybrid was the plan before any evaluation existed: the repository's first
    commit (c1b0e75, before the test questions and labels were added) already describes the system as
    "BM25 + semantic search + RRF". We did not switch the default after seeing these results: picking
