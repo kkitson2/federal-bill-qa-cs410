@@ -98,6 +98,8 @@ to call, not something to expose to the internet.
 | `citation` | Human-readable citation, e.g. `118th Congress, HR 1165, ih, section 8.` |
 | `source_url` | GovInfo page for the bill version |
 | `text` | Full section text (added/deleted markings preserved; see `docs/data-contract.md`) |
+| `record_type` | `section`, or `document_context` for records that are not bill sections |
+| `struck_out` | `true` if the text is struck out in this bill version (starts with `[DELETED]`) |
 
 Notes for the app:
 - The same section often appears in several versions of a bill (introduced, reported, ...), so
@@ -108,10 +110,13 @@ Notes for the app:
   nonsense or non-English question, so do not treat the top result as an answer by itself.
 - Bill text is not necessarily enacted law, and the data only has each bill's own status: the text
   of HR 7521 and HR 7520 was enacted inside Public Law 118-50 (April 2024).
-- 48 sections are struck-out text marked `[DELETED]` at the start; hide or label them.
-- 12 `document_context` records (not bill sections) are indexed and can be returned. Questions
-  longer than the model's 512-token limit are cut off.
-- Bill numbers and section numbers are not indexed, so searching for "HR 7521" finds nothing.
+- 47 sections are struck-out text marked `[DELETED]` at the start, and 12 `document_context`
+  records are not bill sections (tables of contents, amendment instructions, 3 empty placeholders;
+  one of them is also struck out). All are indexed and can be returned. Use the `record_type` and
+  `struck_out` fields to hide or label them. Questions longer than the model's 512-token limit
+  are cut off.
+- Bill numbers are not indexed, so searching for "HR 7521" does not find that bill. Section
+  numbers are, since each section's text starts with its number (for example "8.").
 - Sections can be long (up to ~77k characters); trim `text` for display or prompts.
 
 ## Methods
@@ -132,13 +137,14 @@ text (the text already starts with the heading, so it appears three times; a sim
 true BM25F), tokenized as lowercase words, stopwords removed,
 Porter stemming. The heading weight of 2 is our own choice, not a lecture default, and was not
 tuned. The other parameters are the standard defaults from the lectures/literature, not tuned on
-our test questions.
+our test questions. One early choice did use the test questions: the bill title was left out of
+the index after a quick check (details in results/README.md).
 
 ## Re-running the evaluation
 
 ```sh
 uv run --no-editable python -m search run-eval --out results/runs.csv        # 30 questions x 8 methods, top 10
-python3 eval/score.py --labels eval/labels.csv --results results/runs.csv     # Group 1's scorer
+python3 eval/score.py --labels eval/labels.csv --results results/runs.csv     # Group 1's scorer (its own nDCG discount)
 uv run --no-editable python -m search.compare --out results/comparison.md    # all measures + significance tests
 uv run --no-editable python -m pytest -q                                      # tests; the real-data ones skip without the database
 ```
@@ -155,6 +161,6 @@ uv run --no-editable python -m pytest -q                                      # 
 | `semantic.py` | Chunking, embeddings, best-chunk scoring |
 | `engine.py` | `Searcher`, `SearchResult`, reciprocal rank fusion, input validation |
 | `server.py` | JSON HTTP API (standard library) |
-| `compare.py` | P@k, R@10, MAP, gMAP, MRR, nDCG@k, sign test, Wilcoxon |
+| `compare.py` | P@k, R@10, MAP, gMAP, MRR, nDCG@k (lecture DCG), sign test, Wilcoxon (normal approximation) |
 | `example.py` | Runnable example (Python API or HTTP) |
 | `__main__.py` | `ask`, `serve` and `run-eval` commands |
