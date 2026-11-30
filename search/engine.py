@@ -34,6 +34,11 @@ class SearchResult:
     citation: str
     source_url: str
     text: str
+    # For the app: "section" or "document_context" (tables of contents, amendment instructions, a few
+    # empty placeholders), and whether the text is struck out in this bill version ([DELETED]).
+    # Ranking does not use these; the app can hide or label such results.
+    record_type: str = "section"
+    struck_out: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -146,5 +151,6 @@ class Searcher:
                 section_id=s.section_id, package_id=s.package_id, bill=s.bill,
                 version_label=s.version_label, number=s.number, heading=s.heading, title=s.title,
                 citation=s.citation, source_url=s.source_url, text=s.text,
+                record_type=s.record_type or "section", struck_out=s.text.lstrip().startswith("[DELETED]"),
             ))
         return results
