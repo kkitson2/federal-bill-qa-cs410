@@ -22,6 +22,8 @@ This creates a local `billbridge_shared` database from the included dump. No Doc
 
 Four source-specific staging tables are also included for inspecting the underlying data. See the [data contract](docs/data-contract.md) for relationships and field meanings.
 
+Pipeline code lives in `pipeline/`, with separate ingestion, staging, intermediate, and curated modules. The prepared database remains in `database/`, and the loading command above is unchanged.
+
 ## Interpretation notes
 
 - Versions remain separate even when their text is identical.

@@ -4,10 +4,10 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from ingestion.collect import collect
-from curated.publish import load_collection, publish
-from intermediate.model import model
-from staging.build import build
+from pipeline.ingestion.collect import collect
+from pipeline.curated.publish import load_collection, publish
+from pipeline.intermediate.model import model
+from pipeline.staging.build import build
 from .handoff import export_database
 from .database import ensure_schema
 

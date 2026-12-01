@@ -4,10 +4,10 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from billbridge_data.contracts import Section
-from billbridge_data.database import connect, jsonl
-from billbridge_data.files import atomic_write, digest, json_bytes, safe_relative, write_json
-from intermediate.model import checked_context, reconcile
+from pipeline.contracts import Section
+from pipeline.database import connect, jsonl
+from pipeline.files import atomic_write, digest, json_bytes, safe_relative, write_json
+from pipeline.intermediate.model import checked_context, reconcile
 
 IDENTITY_FIELDS = ("schema_version", "parser_version", "model_version", "files")
 COLLECTION_FILES = {"bills.jsonl", "versions.jsonl", "sections.jsonl", "catalog.jsonl", "validation.json"}

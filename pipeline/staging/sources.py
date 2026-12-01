@@ -6,11 +6,11 @@ import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from billbridge_data.contracts import SourceSpec
-from billbridge_data.files import safe_relative
-from ingestion.client import clean_url
-from staging.fidelity import verify_text
-from staging.parser import parse_xml
+from pipeline.contracts import SourceSpec
+from pipeline.files import safe_relative
+from pipeline.ingestion.client import clean_url
+from pipeline.staging.fidelity import verify_text
+from pipeline.staging.parser import parse_xml
 
 PACKAGE = re.compile(r"BILLS-(\d+)(hr|s)(\d+)([a-z]+)")
 

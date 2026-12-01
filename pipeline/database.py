@@ -38,7 +38,7 @@ def connect():
 
 def ensure_schema():
     with connect() as connection:
-        connection.execute(files("billbridge_data").joinpath("sql/schema.sql").read_text())
+        connection.execute(files("pipeline").joinpath("sql/schema.sql").read_text())
 
 
 def serializable(value):

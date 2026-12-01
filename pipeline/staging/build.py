@@ -5,12 +5,12 @@ from pathlib import Path
 
 from psycopg import sql
 
-from billbridge_data.database import MODEL_VERSION, TABLES, connect, ensure_schema, insert_rows, table_payloads
-from billbridge_data.files import atomic_write, digest, safe_relative, write_json
-from staging.parser import PARSER_VERSION
-from ingestion.archive import validate_raw
-from staging.sources import extract
-from intermediate.tables import clear
+from pipeline.database import MODEL_VERSION, TABLES, connect, ensure_schema, insert_rows, table_payloads
+from pipeline.files import atomic_write, digest, safe_relative, write_json
+from pipeline.staging.parser import PARSER_VERSION
+from pipeline.ingestion.archive import validate_raw
+from pipeline.staging.sources import extract
+from pipeline.intermediate.tables import clear
 
 
 def load_stage(root):

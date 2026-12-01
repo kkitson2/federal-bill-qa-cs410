@@ -10,7 +10,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
 
-from billbridge_data.files import atomic_write, digest, write_json
+from pipeline.files import atomic_write, digest, write_json
 
 
 ALLOWED_HOSTS = {"api.congress.gov", "api.govinfo.gov", "www.govinfo.gov", "www.congress.gov"}

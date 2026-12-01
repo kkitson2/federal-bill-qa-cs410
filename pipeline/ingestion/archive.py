@@ -4,7 +4,7 @@ import gzip
 import json
 from pathlib import Path
 
-from billbridge_data.files import digest, json_bytes, safe_relative
+from pipeline.files import digest, json_bytes, safe_relative
 
 
 def validate_raw(root: Path):

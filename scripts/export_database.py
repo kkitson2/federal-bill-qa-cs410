@@ -5,7 +5,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from billbridge_data.handoff import export_database
+from pipeline.handoff import export_database
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -4,7 +4,7 @@ import re
 
 from lxml import etree
 
-from staging.parser import NAVIGATION
+from pipeline.staging.parser import NAVIGATION
 
 
 def verify_text(xml, records):

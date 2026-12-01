@@ -7,10 +7,10 @@ from pathlib import Path
 
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-from billbridge_data.database import connect, database_url
-from billbridge_data.files import atomic_write, digest, write_json
-from curated.publish import load_collection, publish
-from intermediate.model import checked_context, reconcile
+from pipeline.database import connect, database_url
+from pipeline.files import atomic_write, digest, write_json
+from pipeline.curated.publish import load_collection, publish
+from pipeline.intermediate.model import checked_context, reconcile
 
 
 def export_database(data: Path, output: Path):

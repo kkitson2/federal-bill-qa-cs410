@@ -4,8 +4,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from billbridge_data.files import digest, json_bytes, write_json
-from ingestion.client import ArchiveClient, clean_url
+from pipeline.files import digest, json_bytes, write_json
+from pipeline.ingestion.client import ArchiveClient, clean_url
 
 
 def collect_bill(client, bill):

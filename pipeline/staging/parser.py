@@ -8,8 +8,8 @@ import re
 
 from lxml import etree
 
-from billbridge_data.contracts import Annotation, Block, SourceSpec, XmlSection
-from billbridge_data.files import digest
+from pipeline.contracts import Annotation, Block, SourceSpec, XmlSection
+from pipeline.files import digest
 
 
 PARSER_VERSION = "legacy-marked-2"

@@ -8,7 +8,7 @@ MODELS = {"bills": "bill_id", "bill_versions": "package_id", "sections": "packag
 
 
 def query(name):
-    return files("billbridge_data").joinpath(f"sql/models/{name}.sql").read_text().strip().rstrip(";")
+    return files("pipeline").joinpath(f"sql/models/{name}.sql").read_text().strip().rstrip(";")
 
 
 def clear(connection):

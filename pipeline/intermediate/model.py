@@ -2,13 +2,13 @@
 
 import json
 
-from billbridge_data.contracts import Section
-from billbridge_data.database import MODEL_VERSION, connect, table_payloads
-from billbridge_data.files import digest
-from ingestion.archive import validate_raw
-from staging.build import load_stage
-from staging.parser import PARSER_VERSION
-from intermediate.tables import materialize, verify_materialized
+from pipeline.contracts import Section
+from pipeline.database import MODEL_VERSION, connect, table_payloads
+from pipeline.files import digest
+from pipeline.ingestion.archive import validate_raw
+from pipeline.staging.build import load_stage
+from pipeline.staging.parser import PARSER_VERSION
+from pipeline.intermediate.tables import materialize, verify_materialized
 
 
 def checked_context(connection, raw, staged):
