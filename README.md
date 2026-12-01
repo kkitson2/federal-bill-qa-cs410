@@ -37,4 +37,3 @@ Alongside connecting Groups 2 and 3’s work, we:
 - Fix sentence splitting around abbreviations, lists, and citations.
 - Check citations against the same passages used to generate answers and flag invalid citation numbers.
 - Show saved answer-evaluation results on the Evaluation page.
-- Organize Group 1’s preparation code under `pipeline/`.
