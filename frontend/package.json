@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "e2e": "playwright test",
-    "test": "node --test 'src/**/*.test.ts'"
+    "test": "node --experimental-strip-types --test 'src/**/*.test.ts'"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

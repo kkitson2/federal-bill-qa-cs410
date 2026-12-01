@@ -1,7 +1,6 @@
 """Command line: serve the app's HTTP API.
     uv run --no-editable python -m answer serve                       # http://127.0.0.1:8420
     ANSWER_BACKEND=stub uv run --no-editable python -m answer serve   # sample answers, no model
-ANSWER_BACKEND=ollama also needs answer/prompt.py, citations.py and verify.py; until they exist, use stub.
 """
 
 from __future__ import annotations

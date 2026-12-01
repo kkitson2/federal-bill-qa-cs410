@@ -26,12 +26,3 @@ dist-ssr
 playwright-report
 test-results
 blob-report
-
-# Playwright tests stay local
-e2e
-
-# Unit tests stay local
-*.test.ts
-
-# Playwright config stays local with the e2e tests
-playwright.config.ts

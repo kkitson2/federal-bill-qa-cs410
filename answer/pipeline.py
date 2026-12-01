@@ -8,17 +8,20 @@ from collections.abc import Iterator
 from answer.citations import parse_citations
 from answer.llm import LLMError, stream_answer
 from answer.prompt import build_prompt
+from answer.evidence import select_evidence
 from answer.sources import Source
 from answer.verify import check_support
 
 
-def answer_events(question: str, sources: list[Source]) -> Iterator[dict]:
+def answer_events(question: str, sources: list[Source], *,
+                  evidence: dict[int, str] | None = None) -> Iterator[dict]:
     if not sources:
         yield {"type": "done", "answer": "", "cited": [], "invalid": []}
         yield {"type": "support", "sentences": [], "supported": 0, "total": 0}
         return
 
-    messages = build_prompt(question, sources)
+    evidence = select_evidence(question, sources) if evidence is None else evidence
+    messages = build_prompt(question, sources, evidence)
     pieces: list[str] = []
     try:
         for text in stream_answer(messages):
@@ -34,7 +37,7 @@ def answer_events(question: str, sources: list[Source]) -> Iterator[dict]:
            "cited": list(parsed.cited), "invalid": list(parsed.invalid)}
 
     try:
-        verdicts = check_support(parsed.sentences, sources)
+        verdicts = check_support(parsed.sentences, sources, evidence=evidence)
     except LLMError as error:
         yield {"type": "error", "stage": "checker", "message": str(error)}
         return

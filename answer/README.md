@@ -22,7 +22,7 @@ Grouping, in `group_sources(results, limit)`:
 - **A record with an empty heading is its own source** (keyed by `section_id`), so a bill's
   document-context records do not collapse together.
 - **`text`, `number`, `heading` and `citation` come from the latest version that is not entirely
-  struck**, and `text_version` names it. Answers should describe the bill as it stands: 57 of the 70
+  struck**, and `text_version` names it. Answers describe the selected proposal version: 57 of the 70
   passages found in several versions were reworded between them, some almost completely.
   - *Latest* means the furthest legislative stage, read from the `package_id` suffix: `ih`/`is` <
     `rh`/`rs` < `eh`/`es` < `rfs`/`rfh` < `eah`/`eas` < `enr`. An unknown code counts as earliest.
@@ -71,7 +71,7 @@ JSON below (example, text shortened):
 - `text` **keeps** the `[ADDED]...[/ADDED]`, `[DELETED]...[/DELETED]` and `[TABLE]...[/TABLE]`
   markers (see `docs/data-contract.md`). The prompt side cleans it for
   the model; the UI renders it.
-- `text` can be very long (up to ~77k characters). Trim it for prompts, not in `Source`.
+- `text` can be very long (up to ~77k characters). It stays complete in `Source`; prompts and verification share selected excerpts.
 - `versions[].section_id` matches `eval/labels.csv`.
 - `number` can be empty (document-context records).
 
@@ -80,9 +80,9 @@ JSON below (example, text shortened):
 | Function | Module | Owner | Does |
 | --- | --- | --- | --- |
 | `find_sources(searcher, question, k, method) -> list[Source]` | `sources.py` | server side | Search, then group into at most `k` numbered sources; `ValueError` on bad input |
-| `build_prompt(question, sources) -> list[dict]` | `prompt.py` | prompt side | Chat messages (`{"role", "content"}`) for the answer model |
+| `build_prompt(question, sources, evidence=None) -> list[dict]` | `prompt.py` | prompt side | Chat messages (`{"role", "content"}`) for the answer model |
 | `parse_citations(answer, n_sources) -> Parsed` | `citations.py` | prompt side | Splits the answer into sentences; finds `[n]` citations; flags numbers outside `1..n_sources` |
-| `check_support(sentences, sources) -> list[Verdict]` | `verify.py` | prompt side | One verdict per sentence: `supported`, `unsupported` or `uncited` |
+| `check_support(sentences, sources, evidence=...) -> list[Verdict]` | `verify.py` | prompt side | One verdict per sentence: `supported`, `unsupported` or `uncited` |
 | `stream_answer(messages, client=None) -> Iterator[str]` | `llm.py` | server side | Streams answer text from `OLLAMA_MODEL` |
 | `generate(prompt, model, client=None) -> str` | `llm.py` | server side | One non-streamed completion at temperature 0, e.g. for `check_model()` |
 | `model_status(model, client=None) -> str` | `llm.py` | server side | `ok`, `not pulled` or `unreachable`, for `/api/health`; never raises. A name without a tag means `:latest`, as in Ollama |
@@ -188,3 +188,25 @@ In `.env` (see `.env.example`):
 | `CHECK_MODEL` | `bespoke-minicheck` | Citation checker (`ollama pull bespoke-minicheck`) |
 | `OLLAMA_NUM_CTX` | `16384` | Context window in tokens, for both models. Ollama silently drops the start of a longer prompt |
 | `ANSWER_BACKEND` | `ollama` | `stub` streams a fixed answer with no model, for UI work and tests. With `ollama`, the server stops at startup if the prompt side's modules are missing |
+
+## Evidence and evaluation
+
+Short cleaned sections are used in full. Above 6,000 characters, the existing BGE embedding model
+ranks overlapping 200-word windows (50-word overlap); the best three are merged and shown in source
+order. This is a context budget, not a restriction on topics or types of questions. The same excerpts
+reach the answer model and checker, while the UI retains the complete section. Excerpt selection can
+still miss qualifications, and the checker can accept incorrect or incomplete answers.
+
+`uv run --no-editable --group search python -m answer.eval` runs all 30 questions sequentially with
+hybrid search and five sources. `results/answer_details.jsonl` contains the exact answers, full sources,
+selected evidence, verdicts and errors. The CSV/JSON/Markdown `answer_eval` files report citation
+coverage, valid-citation rate and checker-rated sentence support. These are proxy measures, not
+human accuracy or citation precision/recall. The frontend displays the saved summary.
+
+Run Python tests with `uv run --no-editable --group search pytest -q`. For all database checks, also set:
+
+- `SEARCH_DATABASE_URL` to the restored collection;
+- `BILLBRIDGE_TEST_DATABASE_URL` to a local PostgreSQL database whose user can create disposable test databases;
+- `BILLBRIDGE_TEST_LOCAL_RESTORE=1`, with PostgreSQL command-line tools on PATH.
+
+The test suite uses mocked models. Run the evaluation and opt-in browser tests to exercise real models.

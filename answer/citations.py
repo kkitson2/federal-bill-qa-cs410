@@ -6,7 +6,29 @@ import re
 from dataclasses import dataclass
 
 CITATION_RE = re.compile(r"\[(\d+)\]")
-SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])")
+SENTENCE_END_RE = re.compile(r"[.!?][\"”')]*(?:[ \t]*\[\d+\])*(?=\s|$)")
+ABBREVIATION_RE = re.compile(r"(?:\b(?:U\.S|H\.R|S|Sec|No|Mr|Mrs|Dr|Ltd|Inc|Corp|e\.g|i\.e))\.$", re.I)
+
+
+def split_sentences(answer: str) -> list[str]:
+    ends = {len(answer)}
+    for match in SENTENCE_END_RE.finditer(answer):
+        prefix = answer[:match.start() + 1]
+        line = prefix.rsplit("\n", 1)[-1].strip()
+        if ABBREVIATION_RE.search(prefix) or re.fullmatch(r"\d+\.", line):
+            continue
+        ends.add(match.end())
+    # Paragraphs and list items can have no terminal punctuation.
+    for match in re.finditer(r"\n[ \t]*\n+|\n(?=[ \t]*(?:[-*•]|\d+[.)])\s)", answer):
+        ends.add(match.start())
+    pieces = []
+    start = 0
+    for end in sorted(ends):
+        piece = answer[start:end].strip()
+        if piece:
+            pieces.append(piece)
+        start = end
+    return pieces
 
 
 @dataclass(frozen=True)
@@ -23,7 +45,7 @@ class Parsed:
 
 
 def parse_citations(answer: str, n_sources: int) -> Parsed:
-    raw_sentences = [s.strip() for s in SENTENCE_SPLIT_RE.split(answer.strip()) if s.strip()]
+    raw_sentences = split_sentences(answer)
     sentences: list[Sentence] = []
     valid_seen: list[int] = []
     invalid_seen: list[int] = []

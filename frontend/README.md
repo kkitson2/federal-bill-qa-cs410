@@ -1,35 +1,36 @@
-# Frontend (Group 3)
+# Frontend
 
-React + TypeScript + Vite, with Material UI and MUI X Charts. It calls the answer service
-(`answer/`, port 8420) through the Vite proxy at `/api`; see [answer/README.md](../answer/README.md)
-for the API.
+React, TypeScript, Vite and Material UI. Requests to `/api` are proxied to the Python answer service
+at port 8420. Set `ANSWER_API` when using a different backend port.
 
 ```sh
-npm install
-npm run dev          # http://127.0.0.1:5173
-npm run build        # type-check and build to dist/
+npm ci
+npm run dev
+npm run build
 npm run lint
+npm test
 ```
 
-## End-to-end tests (local only)
+The Evaluation page reads the saved search comparison and `results/answer_eval.json`. Rerun the
+answer evaluation to refresh those results; a production build needs rebuilding afterward.
+
+## Browser tests
 
 ```sh
-npx playwright install chromium   # once
-npm run e2e                        # starts the dev server if needed
-npx playwright show-report         # HTML report, git-ignored
+npx playwright install chromium   # once, or use an installed Chrome as below
+npm run e2e
 ```
 
-The answer service must be running for tests that ask questions. A summary of each run goes in
-[results/e2e.md](../results/e2e.md).
+The normal tests use mocked API replies for the answer/error interactions and read the saved
+30-question evaluation. They do not require Ollama or a database. They are included in Git.
 
-## Code map
+To test the bank-deletion and TikTok questions with the actual models, start the Python answer
+service first, then run:
 
-| File | What it does |
-| --- | --- |
-| `src/main.tsx` | Mounts the app with the MUI theme |
-| `src/theme.ts` | Colours and type; success/error are also the citation verdict colours |
-| `src/App.tsx` | App bar and tabs; the URL path picks the page |
-| `src/AskPage.tsx` | Ask a question, see the answer, citations and sources |
-| `src/EvaluationPage.tsx` | Search and grounding results |
-| `src/api.ts` | Types for the answer service's JSON |
-| `e2e/` | Playwright specs |
+```sh
+BILLBRIDGE_LIVE=1 npm run e2e
+```
+
+On a machine with Chrome installed, `PLAYWRIGHT_CHANNEL=chrome` avoids downloading a test browser.
+Tests start their own frontend on port 5175. Screenshots and model responses from live tests are
+saved under git-ignored `test-results/`.

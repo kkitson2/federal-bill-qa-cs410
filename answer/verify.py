@@ -13,7 +13,6 @@ from answer.prompt import clean_bill_text
 from answer.sources import Source
 
 Verdict = str  # "supported" | "unsupported" | "uncited"
-MAX_CHECK_CHARS = 8000
 
 
 def _strip_citations(text: str) -> str:
@@ -34,6 +33,7 @@ def check_support(
     sentences: Sequence[Sentence],
     sources: Sequence[Source],
     client: httpx.Client | None = None,
+    *, evidence: dict[int, str] | None = None,
 ) -> list[Verdict]:
     by_num = {s.n: s for s in sources}
     model = llm.check_model()
@@ -41,6 +41,9 @@ def check_support(
 
     for sent in sentences:
         valid_nums = [n for n in sent.citations if n in by_num]
+        if any(n not in by_num for n in sent.citations):
+            verdicts.append("unsupported")
+            continue
         if not valid_nums:
             verdicts.append("uncited" if not sent.citations else "unsupported")
             continue
@@ -49,9 +52,10 @@ def check_support(
         for n in valid_nums:
             src = by_num[n]
             sec = f" §{src.number.rstrip('.')}" if src.number else ""
-            passages.append(f"{src.bill}{sec}: {clean_bill_text(src.text)}")
+            text = evidence[n] if evidence is not None else clean_bill_text(src.text)
+            passages.append(f"{src.bill}{sec}, {src.text_version}: {text}")
 
-        combined = "\n\n".join(passages)[:MAX_CHECK_CHARS]
+        combined = "\n\n".join(passages)
         claim = _strip_citations(sent.text)
         reply = llm.generate(_build_check_prompt(claim, combined), model=model, client=client)
         verdicts.append("supported" if reply.strip().lower().startswith("yes") else "unsupported")

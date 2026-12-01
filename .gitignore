@@ -225,5 +225,3 @@ __marimo__/
 /data/
 /artifacts/
 .DS_Store
-
-tests/test_answer_*.py
