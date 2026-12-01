@@ -87,6 +87,7 @@ JSON below (example, text shortened):
 | `generate(prompt, model, client=None) -> str` | `llm.py` | server side | One non-streamed completion at temperature 0, e.g. for `check_model()` |
 | `model_status(model, client=None) -> str` | `llm.py` | server side | `ok`, `not pulled` or `unreachable`, for `/api/health`; never raises. A name without a tag means `:latest`, as in Ollama |
 | `answer_events(question, sources) -> Iterator[dict]` | `stub.py` | server side | The `token`, `done` and `support` events for a fixed sample answer, with no model |
+| `answer_events(question, sources) -> Iterator[dict]` | `pipeline.py` | server side | The real answer stage: prompt, answer model, citations, checker |
 
 Everything after search is one **answer stage**: a function `answer_events(question, sources)` that
 yields the events after `sources`. The server picks the real one (prompt, model, citations, checker)
@@ -100,8 +101,16 @@ should not ask the model, which would answer from memory with nothing to cite. T
 its own `error` event; if it raises instead, the server logs it and sends a `server` error. When the
 browser goes away, the server closes the stage's generator, which closes the request to Ollama.
 
-`Parsed` and `Verdict` are defined by the prompt side; the server only needs the JSON fields in the
-`done` and `support` events below.
+`Parsed` and `Verdict` are defined by the prompt side. `answer/pipeline.py` turns them into the
+`done` and `support` events below, so it reads only these fields; anything else is free to change:
+
+- `parsed.sentences`: in answer order, each with `.text` (a substring of the answer) and
+  `.citations` (`list[int]`)
+- `parsed.cited`, `parsed.invalid`: `list[int]`, the valid and out-of-range citation numbers
+- `Verdict`: the string `"supported"`, `"unsupported"` or `"uncited"`
+
+`check_support` returns one verdict per sentence and raises `llm.LLMError` when the checker model
+can't answer.
 
 `stream_answer` and `generate` raise `llm.LLMError` when Ollama is not running, is too slow (5 s to
 connect, 120 s between chunks) or returns an error, such as a model that is not pulled. Its message

@@ -1,14 +1,8 @@
-"""HTTP API for the app: sources and streamed, cited answers. Standard library only.
-
+"""HTTP API for the app: sources and streamed, cited answers.
     uv run --no-editable python -m answer serve            # http://127.0.0.1:8420
-
     GET  /api/health                                -> {"search", "llm", "checker"}
     POST /api/search  {"question", "k", "method"}   -> {"question", "method", "k", "sources"}
     POST /api/answer  {"question", "k", "method"}   -> NDJSON events, one per line
-
-Errors before streaming return {"error": "..."} with status 400 (bad input), 404 (unknown route)
-or 500. Once /api/answer is streaming, failures are error events.
-Binds to 127.0.0.1: a local development service with no authentication. See answer/README.md.
 """
 
 from __future__ import annotations
@@ -27,6 +21,7 @@ from search import DEFAULT_METHOD, METHODS, Searcher
 DEFAULT_PORT = 8420
 DEFAULT_K = 5
 MAX_BODY = 64 * 1024
+DISCONNECTED = (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)  # the client left
 log = logging.getLogger("answer.server")
 
 AnswerStage = Callable[[str, list[Source]], Iterator[dict]]
@@ -94,7 +89,7 @@ def make_handler(searcher: Searcher, answer_stage: AnswerStage,
                 self._event({"type": "sources", "sources": [s.to_dict() for s in sources]})
                 for event in events:
                     self._event(event)
-            except (BrokenPipeError, ConnectionResetError):
+            except DISCONNECTED:
                 log.info("client closed the answer stream")
             except Exception:  # headers are sent: report in the stream, not as a 500
                 log.exception("answer stage failed")
@@ -106,20 +101,25 @@ def make_handler(searcher: Searcher, answer_stage: AnswerStage,
         def _route(self, routes: dict[str, Callable[[], None]]) -> None:
             path = urlparse(self.path).path.rstrip("/") or "/"
             try:
-                if path in routes:
-                    routes[path]()
-                else:
-                    self._send(HTTPStatus.NOT_FOUND, {"error": f"No route {self.command} {path}"})
-            except ValueError as error:
-                self._send(HTTPStatus.BAD_REQUEST, {"error": str(error)})
-            except Exception:  # keep the server up; details go to the server log only
-                log.exception("request failed")
-                self._send(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "internal error, see server log"})
+                try:
+                    if path in routes:
+                        routes[path]()
+                    else:
+                        self._send(HTTPStatus.NOT_FOUND, {"error": f"No route {self.command} {path}"})
+                except DISCONNECTED:
+                    raise
+                except ValueError as error:
+                    self._send(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+                except Exception:  # keep the server up; details go to the server log only
+                    log.exception("request failed")
+                    self._send(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "internal error, see server log"})
+            except DISCONNECTED:  # also catches a failed 400/500 reply: they leave the inner try
+                log.info("client closed the connection during %s %s", self.command, path)
 
-        def do_GET(self) -> None:  # noqa: N802
+        def do_GET(self) -> None:
             self._route({"/api/health": self._health})
 
-        def do_POST(self) -> None:  # noqa: N802
+        def do_POST(self) -> None:
             self._route({"/api/search": self._search, "/api/answer": self._answer})
 
         def log_message(self, fmt: str, *args) -> None:
