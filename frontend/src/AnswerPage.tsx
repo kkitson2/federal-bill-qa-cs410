@@ -18,6 +18,8 @@ import {
   type AnswerError,
   type AnswerState,
   billCounts,
+  citationsIn,
+  withoutCitations,
 } from "./answer.ts";
 import {
   askQuestion,
@@ -82,13 +84,19 @@ export default function AnswerPage({ ask }: { ask: Ask }) {
           Ask again to retry.
         </Alert>
       )}
-      {text && (
-        <AnswerText
-          text={text}
-          sentences={state.support?.sentences ?? null}
-          sourceCount={sources.length}
-        />
-      )}
+      {text &&
+        (state.support ? (
+          <SentenceList
+            sentences={state.support.sentences}
+            sourceCount={sources.length}
+          />
+        ) : (
+          <AnswerText
+            text={text}
+            sentences={null}
+            sourceCount={sources.length}
+          />
+        ))}
       {state.support && <SupportBar sentences={state.support.sentences} />}
       {sources.length === 0 &&
         (status === "answering" ||
@@ -177,6 +185,52 @@ function AnswerText({
         </Box>
       ))}
     </Typography>
+  );
+}
+
+function SentenceList({
+  sentences,
+  sourceCount,
+}: {
+  sentences: Sentence[];
+  sourceCount: number;
+}) {
+  return (
+    <Stack component="ul" spacing={1} sx={{ m: 0, p: 0, listStyle: "none" }}>
+      {sentences.map((sentence, i) => {
+        const numbers = citationsIn(sentence.text);
+        return (
+          <Typography component="li" key={i}>
+            <Box
+              component="span"
+              sx={sentenceSx[sentence.verdict]}
+              title={sentenceTitles[sentence.verdict]}
+            >
+              {withoutCitations(sentence.text)}
+            </Box>
+            {numbers.map((n) => (
+              <CitationChip
+                key={n}
+                n={n}
+                verdict={sentence.verdict}
+                valid={n >= 1 && n <= sourceCount}
+              />
+            ))}
+            {numbers.length === 0 && (
+              <RadioButtonUncheckedIcon
+                fontSize="small"
+                titleAccess="No citation"
+                sx={{
+                  ml: 0.5,
+                  color: "text.disabled",
+                  verticalAlign: "text-bottom",
+                }}
+              />
+            )}
+          </Typography>
+        );
+      })}
+    </Stack>
   );
 }
 
@@ -428,7 +482,7 @@ function statusLine(state: AnswerState): string {
     case "checking":
       return "Checking citations…";
     case "done":
-      return state.support
+      return state.support && state.support.total > 0
         ? `${state.support.supported} of ${state.support.total} sentences supported by their citations`
         : "";
     case "error":

@@ -152,3 +152,13 @@ export function billCounts(sources: Source[]): { bill: string; count: number }[]
     .map(([bill, count]) => ({ bill, count }))
     .sort((a, b) => b.count - a.count);
 }
+
+const CITATION = /\s*\[(\d+)\]/g;
+
+export function withoutCitations(text: string): string {
+  return text.replace(CITATION, "");
+}
+
+export function citationsIn(text: string): number[] {
+  return [...new Set([...text.matchAll(CITATION)].map((m) => Number(m[1])))];
+}
