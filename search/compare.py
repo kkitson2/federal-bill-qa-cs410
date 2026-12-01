@@ -1,7 +1,10 @@
 """Compare methods from a results CSV with the CS410 Week 3 measures: P@k, R@10, MAP, gMAP, MRR,
 nDCG@k, plus paired significance tests (sign test, Wilcoxon signed-rank) on per-question scores.
 
-P@k and nDCG@k come from Group 1's eval/score.py so they match it exactly.
+nDCG@k uses the lecture's DCG (Week 3): the first result is not discounted and the result at rank
+i >= 2 is divided by log2(i), so DCG = r1 + sum_{i=2..k} r_i / log2(i); the ideal DCG ranks all
+judged sections by grade. P@k comes from Group 1's eval/score.py. Its nDCG divides rank i by
+log2(i + 1) instead, and is shown as an extra column for comparison.
 
     uv run --no-editable python -m search.compare --results results/runs.csv --out results/comparison.md
 """
@@ -21,6 +24,17 @@ def load_scorer(path: Path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def dcg_lecture(gains: list[float], k: int) -> float:
+    """Week 3 DCG@k: r1 + sum over ranks i = 2..k of r_i / log2(i)."""
+    return sum(g if i == 1 else g / math.log2(i) for i, g in enumerate(gains[:k], start=1))
+
+
+def ndcg_lecture(ranked: list[str], rels: dict[str, float], k: int) -> float:
+    """Week 3 nDCG@k: DCG of the ranking divided by DCG of the ideal ranking of all judged sections."""
+    ideal = dcg_lecture(sorted(rels.values(), reverse=True), k)
+    return dcg_lecture([rels.get(sid, 0) for sid in ranked], k) / ideal if ideal > 0 else 0.0
 
 
 def reciprocal_rank(ranked: list[str], rels: dict[str, float]) -> float:
@@ -116,20 +130,23 @@ def main(argv: list[str] | None = None) -> None:
 
     ndcg10: dict[str, dict[str, float]] = {}
     ap: dict[str, dict[str, float]] = {}
-    lines = ["| Method | P@3 | P@5 | P@10 | R@10 | MAP | gMAP | MRR | nDCG@3 | nDCG@5 | nDCG@10 |",
-             "|---|---|---|---|---|---|---|---|---|---|---|"]
+    lines = ["| Method | P@3 | P@5 | P@10 | R@10 | MAP | gMAP | MRR | nDCG@3 | nDCG@5 | nDCG@10 | nDCG@10 (score.py) |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for m in methods:
         ranked = {q: runs[m].get(q, []) for q in qids}
-        ndcg10[m] = {q: score.ndcg_at_k(ranked[q], qrels[q], 10) for q in qids}
+        ndcg10[m] = {q: ndcg_lecture(ranked[q], qrels[q], 10) for q in qids}
         ap[m] = {q: average_precision(ranked[q], qrels[q]) for q in qids}
         cells = [avg([score.precision_at_k(ranked[q], qrels[q], k) for q in qids]) for k in (3, 5, 10)]
         cells += [avg([recall_at_k(ranked[q], qrels[q], 10) for q in qids]), avg(list(ap[m].values())),
                   geometric_mean(list(ap[m].values())), avg([reciprocal_rank(ranked[q], qrels[q]) for q in qids])]
-        cells += [avg([score.ndcg_at_k(ranked[q], qrels[q], k) for q in qids]) for k in (3, 5)]
+        cells += [avg([ndcg_lecture(ranked[q], qrels[q], k) for q in qids]) for k in (3, 5)]
         cells.append(avg(list(ndcg10[m].values())))
+        cells.append(avg([score.ndcg_at_k(ranked[q], qrels[q], 10) for q in qids]))
         lines.append(f"| {m} | " + " | ".join(f"{c:.3f}" for c in cells) + " |")
 
-    lines += ["", f"MAP/gMAP are over the top 10 results only; gMAP floors AP at {GMAP_EPSILON:g}.", "",
+    lines += ["", "nDCG uses the lecture's DCG (rank 1 undiscounted, rank i >= 2 divided by log2 i). The last "
+              "column is Group 1's eval/score.py, which divides rank i by log2(i+1).", "",
+              f"MAP/gMAP are over the top 10 results only; gMAP floors AP at {GMAP_EPSILON:g}.", "",
               f"Paired tests, two-sided, {len(qids)} questions (planned comparisons: each method vs bm25, "
               "and hybrid vs semantic).", "",
               "| A vs B | metric | mean diff (A-B) | A better / B better / tie | sign test p | Wilcoxon p |",
