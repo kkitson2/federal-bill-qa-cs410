@@ -27,3 +27,14 @@ Search loads its small embedding model and builds a local cache on the first run
 - **Group 3:** Connects retrieval to the web interface, cited answers, and answer verification.
 
 The app preserves the original sections and source links. Long sections supply question-relevant excerpts to both the answer model and checker. Automated support labels can be wrong; inspect the cited text. The 30 questions are a small development set, not evidence of general legal accuracy.
+
+## Integration updates
+
+Alongside connecting Groups 2 and 3’s work, we:
+
+- Select question-relevant passages instead of taking the first 6,000 characters.
+- Clarify answer instructions about proposed laws, citations, and missing evidence.
+- Fix sentence splitting around abbreviations, lists, and citations.
+- Check citations against the same passages used to generate answers and flag invalid citation numbers.
+- Show saved answer-evaluation results on the Evaluation page.
+- Organize Group 1’s preparation code under `pipeline/`.
