@@ -18,6 +18,41 @@ DEFAULT_MODEL = "BAAI/bge-small-en-v1.5"
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 CHUNK_WORDS = 200  # well under the model's 512-token limit
 CHUNK_OVERLAP = 50
+# The exact model our results were produced with: Qdrant/bge-small-en-v1.5-onnx-Q at this revision,
+# with these file hashes. fastembed loads the snapshot that refs/main points to and would take a new
+# upstream revision silently, so we check the revision and every file, and refuse anything else.
+MODEL_REPO_DIR = "models--Qdrant--bge-small-en-v1.5-onnx-Q"
+MODEL_REVISION = "aa8f8b060edb00e03bfdd08813a2949946c8ba55"
+MODEL_FILES_SHA256 = {
+    "config.json": "13582bcf2effc85b7bf3d3f5532e686bc1c9ce86bb009d10f0ec33cbe92299dd",
+    "model_optimized.onnx": "51f1bd0addd6e859e42c2c8021a5e5461385bb676a649f4b269aa445449f2431",
+    "special_tokens_map.json": "5d5b662e421ea9fac075174bb0688ee0d9431699900b90662acd44b2a350503a",
+    "tokenizer.json": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
+    "tokenizer_config.json": "0b29c7bfc889e53b36d9dd3e686dd4300f6525110eaa98c76a5dafceb2029f53",
+}
+
+
+def check_pinned_model(models_dir: Path) -> str:
+    """Check that the loaded snapshot (refs/main) is the pinned revision with the pinned files.
+
+    Returns the revision; raises RuntimeError with a fix-it hint otherwise.
+    """
+    repo = models_dir / MODEL_REPO_DIR
+    ref = repo / "refs" / "main"
+    revision = ref.read_text().strip() if ref.exists() else "missing"
+    problems = [] if revision == MODEL_REVISION else [f"refs/main is {revision}, expected {MODEL_REVISION}"]
+    for name, expected in MODEL_FILES_SHA256.items():
+        path = repo / "snapshots" / revision / name
+        if not path.exists():
+            problems.append(f"{name} missing")
+        elif hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+            problems.append(f"{name} has a different sha256")
+    if problems:
+        raise RuntimeError(
+            "Embedding model is not the pinned version (" + "; ".join(problems) + f"). Delete {models_dir} "
+            "to download it again, or update MODEL_REVISION and MODEL_FILES_SHA256 on purpose and re-run "
+            "the evaluation.")
+    return revision
 
 
 def cache_dir() -> Path:
@@ -54,11 +89,14 @@ class SemanticIndex:
         self.n_sections = len(sections)
         cache = cache_dir()
         self.model = TextEmbedding(model_name=model, cache_dir=str(cache / "models"))
+        self.model_revision = check_pinned_model(cache / "models") if model == DEFAULT_MODEL else ""
         self.vectors = self._load_or_embed(cache)
 
     def _load_or_embed(self, cache: Path):
         np = self._np
-        key = hashlib.sha256("\x00".join([self.model_name, *self.chunks]).encode()).hexdigest()[:16]
+        # The key includes the model revision, so a different model never reuses old section vectors
+        # (the files of that revision are checked by check_pinned_model).
+        key = hashlib.sha256("\x00".join([self.model_name, self.model_revision, *self.chunks]).encode()).hexdigest()[:16]
         path = cache / f"{self.model_name.replace('/', '__')}-{key}.npy"
         if path.exists():
             return np.load(path)

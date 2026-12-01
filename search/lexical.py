@@ -95,36 +95,39 @@ def ql_dirichlet(index: InvertedIndex, query: dict[str, float], mu: float = 2000
         pc = index.p_collection(term)
         for doc, c in index.postings[term]:
             scores[doc] += qw * math.log(1 + c / (mu * pc))
-    # Document-length term, applied to matched documents only. |q| counts every query term:
-    # unseen-in-collection terms contribute the same constant to every document, so dropping them
-    # does not change the ranking.
+    # Document-length term, applied to matched documents only. Query terms that never occur in the
+    # collection have p(w|C) = 0, so log p(q|d) is undefined for them; like most systems we drop
+    # them from the query (`known`), and |q| counts only the remaining terms.
     n = sum(known.values())
     return {doc: s + n * math.log(mu / (mu + index.lengths[doc])) for doc, s in scores.items()}
 
 
 def rocchio_expand(index: InvertedIndex, docs_tf: list[Counter], query: dict[str, float], top_docs: list[int],
                    alpha: float = 1.0, beta: float = 0.5, n_terms: int = 10) -> dict[str, float]:
-    """Pseudo-relevance feedback: treat `top_docs` as relevant (no negatives, γ = 0).
+    """Pseudo-relevance feedback: treat `top_docs` as relevant (no negatives, gamma = 0).
 
-    Query and documents are TF-IDF vectors (ln(1+ln(1+c)) * idf), each L2-normalized so α and β
-    compare like with like. Only the `n_terms` strongest new centroid terms are added, which keeps the
-    original query terms dominant (the Week 5 caution about feedback drifting off-topic).
+    Rocchio (Week 5) is defined for vector-space vectors, so the update is done there: the query and
+    each feedback document become TF-IDF vectors (ln(1+ln(1+c)) * idf), each L2-normalized, and
+    q' = alpha * q + beta * centroid, keeping only the `n_terms` strongest new terms. The result is
+    then mapped back to BM25 query-term counts: divide by idf (BM25 applies idf itself) and undo the
+    query's normalization. With beta = 0 this returns the original query, so bm25_prf then ranks
+    exactly like bm25; any difference comes from the feedback alone.
     """
     if not top_docs:
         return dict(query)
 
-    def unit(vec: dict[str, float]) -> dict[str, float]:
+    def unit(vec: dict[str, float]) -> tuple[dict[str, float], float]:
         norm = math.sqrt(sum(v * v for v in vec.values())) or 1.0
-        return {t: v / norm for t, v in vec.items()}
+        return {t: v / norm for t, v in vec.items()}, norm
 
-    q = unit({t: w * index.idf(t) for t, w in index.known(query).items()})
+    q, q_norm = unit({t: w * index.idf(t) for t, w in index.known(query).items()})
     centroid: dict[str, float] = defaultdict(float)
     for doc in top_docs:
-        vec = unit({t: math.log(1 + math.log(1 + c)) * index.idf(t) for t, c in docs_tf[doc].items()})
+        vec, _ = unit({t: math.log(1 + math.log(1 + c)) * index.idf(t) for t, c in docs_tf[doc].items()})
         for t, v in vec.items():
             centroid[t] += v / len(top_docs)
     new_terms = sorted((t for t in centroid if t not in q), key=lambda t: (-centroid[t], t))[:n_terms]
-    expanded = {t: alpha * w + beta * centroid.get(t, 0.0) for t, w in q.items()}
+    updated = {t: alpha * w + beta * centroid.get(t, 0.0) for t, w in q.items()}
     for t in new_terms:
-        expanded[t] = beta * centroid[t]
-    return expanded
+        updated[t] = beta * centroid[t]
+    return {t: q_norm * v / index.idf(t) for t, v in updated.items()}

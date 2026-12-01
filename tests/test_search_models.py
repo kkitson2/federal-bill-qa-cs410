@@ -146,3 +146,17 @@ def test_rocchio_adds_feedback_terms_but_keeps_original_terms_dominant():
 
 def test_rocchio_without_feedback_documents_returns_query():
     assert lexical.rocchio_expand(INDEX, [], {"bank": 1}, top_docs=[]) == {"bank": 1}
+
+
+@pytest.mark.parametrize("query", [{"bank": 1, "information": 1}, {"bank": 2, "foreign": 1}, {"delete": 1}])
+def test_rocchio_with_zero_beta_leaves_bm25_unchanged(query):
+    # Feedback must be the only difference between bm25 and bm25_prf: with beta = 0 and no new terms
+    # the expanded query has the original BM25 query-term counts and gives identical scores.
+    tfs = [Counter(d) for d in DOCS]
+    expanded = lexical.rocchio_expand(INDEX, tfs, query, top_docs=[0, 1], beta=0.0, n_terms=0)
+    assert expanded == pytest.approx(query)
+    assert lexical.bm25(INDEX, expanded) == pytest.approx(lexical.bm25(INDEX, query))
+
+
+def test_dirichlet_ignores_query_terms_missing_from_collection():
+    assert lexical.ql_dirichlet(INDEX, {"bank": 1, "zzzunseen": 1}) == pytest.approx(lexical.ql_dirichlet(INDEX, {"bank": 1}))

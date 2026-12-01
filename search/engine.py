@@ -40,8 +40,9 @@ class SearchResult:
 
 
 def bm25_document(section: Section, heading_weight: int = 2, include_title: bool = False) -> str:
-    """Text indexed for keyword search. Headings are short and on-topic, so they count extra (a
-    simple form of BM25F field weighting: field term counts are combined before scoring)."""
+    """Text indexed for keyword search. Headings are short and on-topic, so they count extra: the
+    heading is simply repeated before the text (a plain boost, not BM25F, which would also
+    normalize each field by its own length)."""
     parts = [section.heading] * heading_weight + [section.text]
     if include_title:
         parts.insert(0, section.title)
