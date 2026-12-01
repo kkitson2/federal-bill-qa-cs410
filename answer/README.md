@@ -1,12 +1,11 @@
-# Answer (Group 3)
+# Answers and citation verification
 
-Takes a question, retrieves bill sections with Group 2's search, and streams back an answer that
+Takes a question, retrieves bill sections with the search module, and streams back an answer that
 cites those sections as `[1]`, `[2]`, ... Each citation is then checked against the passage it points
 to. Every model runs locally in [Ollama](https://ollama.com): `qwen3:8b` writes the answer and
 `bespoke-minicheck` checks the citations.
 
-This file is the contract between the server/UI side and the prompt/citation side. Change it
-together.
+This guide describes the answer pipeline, citation format, and application API.
 
 ## Sources
 
@@ -69,7 +68,7 @@ JSON below (example, text shortened):
 - `text_version` is the `version_label` the text came from. Show it in prompts ("[2] HR 1165 §7,
   Reported in House") so the answer can say which draft it describes.
 - `text` **keeps** the `[ADDED]...[/ADDED]`, `[DELETED]...[/DELETED]` and `[TABLE]...[/TABLE]`
-  markers (see `docs/data-contract.md`). The prompt side cleans it for
+  markers (see `docs/data-contract.md`). The prompt module cleans it for
   the model; the UI renders it.
 - `text` can be very long (up to ~77k characters). It stays complete in `Source`; prompts and verification share selected excerpts.
 - `versions[].section_id` matches `eval/labels.csv`.
@@ -77,17 +76,17 @@ JSON below (example, text shortened):
 
 ## Python interface
 
-| Function | Module | Owner | Does |
-| --- | --- | --- | --- |
-| `find_sources(searcher, question, k, method) -> list[Source]` | `sources.py` | server side | Search, then group into at most `k` numbered sources; `ValueError` on bad input |
-| `build_prompt(question, sources, evidence=None) -> list[dict]` | `prompt.py` | prompt side | Chat messages (`{"role", "content"}`) for the answer model |
-| `parse_citations(answer, n_sources) -> Parsed` | `citations.py` | prompt side | Splits the answer into sentences; finds `[n]` citations; flags numbers outside `1..n_sources` |
-| `check_support(sentences, sources, evidence=...) -> list[Verdict]` | `verify.py` | prompt side | One verdict per sentence: `supported`, `unsupported` or `uncited` |
-| `stream_answer(messages, client=None) -> Iterator[str]` | `llm.py` | server side | Streams answer text from `OLLAMA_MODEL` |
-| `generate(prompt, model, client=None) -> str` | `llm.py` | server side | One non-streamed completion at temperature 0, e.g. for `check_model()` |
-| `model_status(model, client=None) -> str` | `llm.py` | server side | `ok`, `not pulled` or `unreachable`, for `/api/health`; never raises. A name without a tag means `:latest`, as in Ollama |
-| `answer_events(question, sources) -> Iterator[dict]` | `stub.py` | server side | The `token`, `done` and `support` events for a fixed sample answer, with no model |
-| `answer_events(question, sources) -> Iterator[dict]` | `pipeline.py` | server side | The real answer stage: prompt, answer model, citations, checker |
+| Function | Module | Does |
+| --- | --- | --- |
+| `find_sources(searcher, question, k, method) -> list[Source]` | `sources.py` | Search, then group into at most `k` numbered sources; `ValueError` on bad input |
+| `build_prompt(question, sources, evidence=None) -> list[dict]` | `prompt.py` | Chat messages (`{"role", "content"}`) for the answer model |
+| `parse_citations(answer, n_sources) -> Parsed` | `citations.py` | Splits the answer into sentences; finds `[n]` citations; flags numbers outside `1..n_sources` |
+| `check_support(sentences, sources, evidence=...) -> list[Verdict]` | `verify.py` | One verdict per sentence: `supported`, `unsupported` or `uncited` |
+| `stream_answer(messages, client=None) -> Iterator[str]` | `llm.py` | Streams answer text from `OLLAMA_MODEL` |
+| `generate(prompt, model, client=None) -> str` | `llm.py` | One non-streamed completion at temperature 0, e.g. for `check_model()` |
+| `model_status(model, client=None) -> str` | `llm.py` | `ok`, `not pulled` or `unreachable`, for `/api/health`; never raises. A name without a tag means `:latest`, as in Ollama |
+| `answer_events(question, sources) -> Iterator[dict]` | `stub.py` | The `token`, `done` and `support` events for a fixed sample answer, with no model |
+| `answer_events(question, sources) -> Iterator[dict]` | `pipeline.py` | The real answer stage: prompt, answer model, citations, checker |
 
 Everything after search is one **answer stage**: a function `answer_events(question, sources)` that
 yields the events after `sources`. The server picks the real one (prompt, model, citations, checker)
@@ -101,7 +100,7 @@ should not ask the model, which would answer from memory with nothing to cite. T
 its own `error` event; if it raises instead, the server logs it and sends a `server` error. When the
 browser goes away, the server closes the stage's generator, which closes the request to Ollama.
 
-`Parsed` and `Verdict` are defined by the prompt side. `answer/pipeline.py` turns them into the
+`Parsed` and `Verdict` are defined in the citation and verification modules. `answer/pipeline.py` turns them into the
 `done` and `support` events below, so it reads only these fields; anything else is free to change:
 
 - `parsed.sentences`: in answer order, each with `.text` (a substring of the answer) and
@@ -139,9 +138,9 @@ The server listens on `127.0.0.1:8420`. The frontend calls it as `/api/...` thro
 | `POST /api/search {"question", "k", "method"}` | `{"question", "method", "k", "sources": [Source...]}`, no model call |
 | `POST /api/answer {"question", "k", "method"}` | NDJSON stream of events, one JSON object per line |
 
-`k` and `method` are the same as Group 2's search (`k` 1-100, `method` default `hybrid`), and both
+`k` and `method` are the same as the search module (`k` 1-100, `method` default `hybrid`), and both
 are optional. A missing `k` means `DEFAULT_K` (5 sources per answer). Health lists the methods and
-both defaults, as Group 2's `/health` does, so the UI's method menu and sources slider come from
+both defaults, as the search service’s `/health` does, so the UI's method menu and sources slider come from
 Python and can't drift from it.
 
 Health `status` is `ok`, `stub` (no model is used), `not pulled` (Ollama is running but the model
@@ -162,7 +161,7 @@ substring of the answer. `total` counts every sentence, cited or not, and `suppo
 with verdict `supported`, so an answer that cites nothing does not score well.
 
 Search runs before the stream starts, because the status code is sent first and cannot change
-afterwards. Bad input is `{"error": "..."}` with status 400, like Group 2's API, and an unexpected
+afterwards. Bad input is `{"error": "..."}` with status 400, like the search API, and an unexpected
 search failure is a 500.
 
 Once streaming, if a stage fails, the stream sends
@@ -187,7 +186,7 @@ In `.env` (see `.env.example`):
 | `OLLAMA_MODEL` | `qwen3:8b` | Answer model, called with `"think": false` |
 | `CHECK_MODEL` | `bespoke-minicheck` | Citation checker (`ollama pull bespoke-minicheck`) |
 | `OLLAMA_NUM_CTX` | `16384` | Context window in tokens, for both models. Ollama silently drops the start of a longer prompt |
-| `ANSWER_BACKEND` | `ollama` | `stub` streams a fixed answer with no model, for UI work and tests. With `ollama`, the server stops at startup if the prompt side's modules are missing |
+| `ANSWER_BACKEND` | `ollama` | `stub` streams a fixed answer with no model, for UI work and tests. With `ollama`, the server stops at startup if the answer modules are missing |
 
 ## Evidence and evaluation
 

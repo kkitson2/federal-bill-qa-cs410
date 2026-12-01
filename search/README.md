@@ -1,4 +1,4 @@
-# Search (Group 2)
+# Search
 
 Give it a question and it returns ranked bill sections with their text, citation and government
 source link. Use it from Python, from the command line, or over HTTP (any language).
@@ -91,7 +91,7 @@ to call, not something to expose to the internet.
 | Field | Meaning |
 | --- | --- |
 | `rank`, `score`, `method` | 1-based position; method-specific score (only comparable within one query and method) |
-| `section_id` | Unique record ID from Group 1 (matches `eval/labels.csv`) |
+| `section_id` | Unique record ID from the prepared collection (matches `eval/labels.csv`) |
 | `package_id`, `bill`, `version_label` | Bill version, e.g. `BILLS-118hr1165ih`, `HR 1165`, `Introduced in House` |
 | `number`, `heading` | Section number and heading (heading can be empty) |
 | `title` | GovInfo title of this bill version |
@@ -144,7 +144,7 @@ the index after a quick check (details in results/README.md).
 
 ```sh
 uv run --no-editable python -m search run-eval --out results/runs.csv        # 30 questions x 8 methods, top 10
-python3 eval/score.py --labels eval/labels.csv --results results/runs.csv     # Group 1's scorer (its own nDCG discount)
+python3 eval/score.py --labels eval/labels.csv --results results/runs.csv     # supplied scorer (its own nDCG discount)
 uv run --no-editable python -m search.compare --out results/comparison.md    # all measures + significance tests
 uv run --no-editable python -m pytest -q                                      # tests; the real-data ones skip without the database
 ```

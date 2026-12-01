@@ -10,7 +10,7 @@ Install Python 3 and PostgreSQL 17+, start PostgreSQL, and put its command-line 
 python3 scripts/restore_database.py
 ```
 
-This creates a local `billbridge_shared` database from the included dump. No Docker, API key or separate data download is required. Existing databases are not overwritten. See [database setup](database/README.md) for connection options.
+This creates a local `billbridge_shared` database from the included dump. No Docker, API key or separate data download is required. Existing databases are not overwritten. See [database setup](../../database/README.md) for connection options.
 
 ## What's included
 
@@ -20,7 +20,7 @@ This creates a local `billbridge_shared` database from the included dump. No Doc
 | `intermediate.bill_versions` | Version identifiers, version-specific titles, dates and source links |
 | `intermediate.sections` | Section/context text, headings, citations, source links and annotations |
 
-Four source-specific staging tables are also included for inspecting the underlying data. See the [data contract](docs/data-contract.md) for relationships and field meanings.
+Four source-specific staging tables are also included for inspecting the underlying data. See the [data contract](../data-contract.md) for relationships and field meanings.
 
 Pipeline code lives in `pipeline/`, with separate ingestion, staging, intermediate, and curated modules. The prepared database remains in `database/`, and the loading command above is unchanged.
 

@@ -1,9 +1,9 @@
-# Search method comparison (Group 2)
+# Search method comparison
 
 Eight retrieval methods on the 30 labeled questions in `eval/labels.csv`, top 10 sections each,
 judged with the CS410 Week 3 methodology (Cranfield-style test collection, ranked-list measures,
 paired significance tests). nDCG uses the lecture's DCG: the first result is not discounted and the
-result at rank i >= 2 is divided by log2(i). Precision comes from Group 1's `eval/score.py`, whose
+result at rank i >= 2 is divided by log2(i). Precision comes from `eval/score.py`, whose
 nDCG divides rank i by log2(i+1); that version is kept as an extra column in comparison.md.
 
 Files: [runs.csv](runs.csv) (all rankings), [comparison.md](comparison.md) (all measures, all
@@ -58,8 +58,8 @@ the sign test only. These are 30 questions, so the evidence is weak in both dire
     query counts, and with beta=0 it ranks exactly like `bm25` (tested). Before the fix it scored
     nDCG@10 0.413 (worse than BM25 on 11 questions, sign test p=0.006, Wilcoxon p=0.004); after
     the fix 0.463, with no difference detected. Only `bm25_prf` changed.
-  - On 30 Nov a second audit found that Group 1's scorer uses a different nDCG discount from the
-    lecture. Group 2's comparison now computes nDCG the lecture's way; the rankings did not change.
+  - On 30 Nov a second audit found that `eval/score.py` uses a different nDCG discount from the
+    lecture. The search comparison now computes nDCG the lecture's way; the rankings did not change.
     With the old discount, hybrid vs BM25 had been significant under both tests (0.019 / 0.042).
 - **Determinism**: two full runs, one from an empty cache with a fresh model download, produced
   byte-identical `runs.csv`.
