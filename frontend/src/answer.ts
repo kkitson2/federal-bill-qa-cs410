@@ -162,3 +162,14 @@ export function withoutCitations(text: string): string {
 export function citationsIn(text: string): number[] {
   return [...new Set([...text.matchAll(CITATION)].map((m) => Number(m[1])))];
 }
+
+export const STEPS = ["Search", "Read", "Write", "Check"] as const;
+
+export function answerStep(state: AnswerState): number {
+  const { status, error, text, cited, support } = state;
+  if (support) return 4;
+  if (cited !== null) return 3;
+  if (text) return 2;
+  if (status === "searching" || error?.stage === "request") return 0;
+  return 1;
+}

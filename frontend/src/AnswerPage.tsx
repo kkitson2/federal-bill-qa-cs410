@@ -20,6 +20,8 @@ import {
   billCounts,
   citationsIn,
   withoutCitations,
+  answerStep,
+  STEPS,
 } from "./answer.ts";
 import {
   askQuestion,
@@ -32,6 +34,10 @@ import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
 import { alpha, type SxProps, type Theme } from "@mui/material/styles";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
+import CircularProgress from "@mui/material/CircularProgress";
+import Step from "@mui/material/Step";
+import StepLabel from "@mui/material/StepLabel";
+import Stepper from "@mui/material/Stepper";
 
 const errorTitles: Record<AnswerError["stage"], string> = {
   request: "Couldn't ask the question",
@@ -69,9 +75,13 @@ export default function AnswerPage({ ask }: { ask: Ask }) {
 
   return (
     <Stack spacing={2}>
-      <Typography role="status" color="text.secondary">
-        {statusLine(state)}
-      </Typography>
+      <Stack spacing={1}>
+        <Progress state={state} />
+        <Typography role="status" color="text.secondary">
+          {statusLine(state)}
+        </Typography>
+      </Stack>
+
       {error && (
         <Alert severity={error.stage === "checker" ? "warning" : "error"}>
           <AlertTitle>{errorTitles[error.stage]}</AlertTitle>
@@ -477,8 +487,13 @@ function statusLine(state: AnswerState): string {
   switch (state.status) {
     case "searching":
       return "Searching bills…";
-    case "answering":
-      return "Writing the answer…";
+    case "answering": {
+      if (state.text) return "Writing the answer…";
+      const len = state.sources.length;
+      return len === 0
+        ? ""
+        : `Reading ${len} ${len === 1 ? "source" : "sources"}…`;
+    }
     case "checking":
       return "Checking citations…";
     case "done":
@@ -489,4 +504,26 @@ function statusLine(state: AnswerState): string {
     case "interrupted":
       return "";
   }
+}
+
+function Progress({ state }: { state: AnswerState }) {
+  const step = answerStep(state);
+  const failed = state.status === "error" || state.status === "interrupted";
+
+  return (
+    <Stepper activeStep={step} aria-hidden sx={{ maxWidth: 480 }}>
+      {STEPS.map((label, i) => (
+        <Step key={label}>
+          <StepLabel
+            error={failed && i === step}
+            icon={
+              !failed && i === step ? <CircularProgress size={22} /> : undefined
+            }
+          >
+            {label}
+          </StepLabel>
+        </Step>
+      ))}
+    </Stepper>
+  );
 }
