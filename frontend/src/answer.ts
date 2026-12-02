@@ -145,7 +145,9 @@ export function markerRuns(text: string): Run[] {
   return runs;
 }
 
-export function billCounts(sources: Source[]): { bill: string; count: number }[] {
+export function billCounts(
+  sources: Source[],
+): { bill: string; count: number }[] {
   const counts = new Map<string, number>();
   for (const { bill } of sources) counts.set(bill, (counts.get(bill) ?? 0) + 1);
   return [...counts]
