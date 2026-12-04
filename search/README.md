@@ -9,13 +9,21 @@ is in [results/README.md](../results/README.md).
 
 ## Setup
 
-You need Docker, [uv](https://docs.astral.sh/uv/) and this repository. Nothing else is installed on
-your machine: PostgreSQL runs in the container defined in `compose.yaml` and listens on
-`127.0.0.1:55433` only.
+Install the Python dependencies with [uv](https://docs.astral.sh/uv/), then choose local PostgreSQL **or** Docker.
 
 ```sh
-uv sync --python 3.11 --no-editable --group search   # Python deps, incl. fastembed + numpy
+uv sync --python 3.11 --no-editable --group search
+```
 
+For local PostgreSQL 17+, follow [database setup](../database/README.md) and set
+`SEARCH_DATABASE_URL=postgresql://<user>@localhost:5432/billbridge_shared` (use your user and port).
+For command-line search, export this variable in your terminal.
+
+### Docker alternative
+
+Skip this if you already restored a local database. Docker runs PostgreSQL on `127.0.0.1:55433`.
+
+```sh
 docker compose up -d --wait db                        # PostgreSQL 17, waits until ready
 docker compose cp database/billbridge.dump db:/tmp/billbridge.dump
 docker compose exec -T db createdb -U billbridge billbridge_shared
@@ -24,17 +32,15 @@ docker compose exec -T db pg_restore -U billbridge -d billbridge_shared \
 ```
 
 Check it: `docker compose exec -T db psql -U billbridge -d billbridge_shared -c "select count(*) from intermediate.sections"` prints 408.
-`createdb` refuses to overwrite: if `billbridge_shared` already exists you are already set up.
+If `createdb` says the database exists, verify the 408-record count before skipping the restore.
 
-Already have PostgreSQL 17 locally instead? Run `python3 scripts/restore_database.py` (see
-[database/README.md](../database/README.md)) and point search at it with
-`SEARCH_DATABASE_URL=postgresql://<user>@localhost:5432/billbridge_shared`.
+### First search
 
 The first `semantic`/`hybrid` query downloads the embedding model, which needs internet once (`BAAI/bge-small-en-v1.5`, about
 70 MB) and embeds all sections (about a minute). Both are cached in `./.cache/search/` (git-ignored;
 change with `SEARCH_CACHE_DIR`), so later starts take about a second. Delete that folder to reset.
 
-To remove everything: `docker compose down -v` (container and database volume) and `rm -rf .cache/search`.
+For Docker cleanup: `docker compose down -v` removes the container and database volume. `rm -rf .cache/search` removes the search cache.
 
 ## Try it
 

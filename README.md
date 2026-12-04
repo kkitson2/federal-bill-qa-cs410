@@ -4,9 +4,9 @@ Ask questions about 20 federal bills and inspect answers, ranked sections, bill 
 
 ## Run locally
 
-Requires Python 3.11–3.13, uv, PostgreSQL 17+, Node 22.14+, and Ollama. No cloud account or government API key is needed to use the prepared data.
+Requires Python 3.11–3.13, uv, PostgreSQL 17+ (local or Docker), Node 22.14+, and Ollama. No cloud account or government API key is needed to use the prepared data.
 
-1. Start PostgreSQL and restore the included data: `python3 scripts/restore_database.py`. See [database setup](database/README.md) for connection options.
+1. Start PostgreSQL and restore the included data: `python3 scripts/restore_database.py`. See [database setup](database/README.md) for connection options, or use the [Docker alternative](search/README.md#docker-alternative). Choose one database setup.
 2. Run `uv sync --no-editable --group search`. Copy `.env.example` to `.env` and set `SEARCH_DATABASE_URL` to your restored `billbridge_shared` database, including your local PostgreSQL user and port.
 3. Start Ollama and download `qwen3:8b` and `bespoke-minicheck`: `ollama pull qwen3:8b` and `ollama pull bespoke-minicheck`. These use roughly 10 GB of disk together.
 4. From the project root: `uv run --no-editable --group search python -m answer serve`.
