@@ -70,6 +70,17 @@ def test_hybrid_fuses_keyword_and_semantic(searcher):
 def test_result_to_dict_is_json_ready(searcher):
     payload = json.dumps([r.to_dict() for r in searcher.search("bank", k=1, method="bm25")])
     assert '"section_id": "b"' in payload
+    assert '"record_type": "section"' in payload and '"struck_out": false' in payload
+
+
+def test_results_flag_struck_out_and_non_section_records():
+    import dataclasses
+    toc = dataclasses.replace(section("t", "", "Table of contents: bank rules"), record_type="document_context")
+    gone = section("g", "Old bank rule", "[DELETED] A bank shall keep records. [/DELETED]")
+    results = {r.section_id: r for r in Searcher([toc, gone, CORPUS[1]]).search("bank", k=3, method="bm25")}
+    assert results["t"].record_type == "document_context" and not results["t"].struck_out
+    assert results["g"].struck_out and results["g"].record_type == "section"
+    assert results["b"].record_type == "section" and not results["b"].struck_out
 
 
 @pytest.mark.parametrize("question, k, method", [

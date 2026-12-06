@@ -37,4 +37,4 @@ Congress.gov supplies current bill titles, latest actions, version labels and da
 
 Identical-text versions retain separate IDs and provenance. Version-specific titles can differ from the current bill title. A bill or amendment is not necessarily enacted law or a consolidated statement of current law.
 
-The handoff checks data integrity and text preservation, not retrieval or answer quality. Benchmark labels are separate. Group 2 owns its retrieval implementation and design.
+The data pipeline checks integrity and text preservation, not retrieval or answer quality. Benchmark labels are separate.

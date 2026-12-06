@@ -11,7 +11,7 @@ dev = ["pytest>=8,<10"]
 search = ["fastembed>=0.5,<1", "numpy>=1.26,<3"]
 
 [project.scripts]
-billbridge-data = "billbridge_data.cli:main"
+billbridge-data = "pipeline.cli:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -21,7 +21,7 @@ build-backend = "hatchling.build"
 testpaths = ["tests"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["billbridge_data", "ingestion", "staging", "intermediate", "curated", "search"]
+packages = ["pipeline", "search", "answer"]
 
 [tool.uv]
-cache-keys = [{ file = "pyproject.toml" }, { file = "billbridge_data/**/*.py" }, { file = "billbridge_data/**/*.sql" }, { file = "ingestion/**/*.py" }, { file = "staging/**/*.py" }, { file = "intermediate/**/*.py" }, { file = "curated/**/*.py" }, { file = "search/**/*.py" }]
+cache-keys = [{ file = "pyproject.toml" }, { file = "pipeline/**/*.py" }, { file = "pipeline/**/*.sql" }, { file = "search/**/*.py" }, { file = "answer/**/*.py" }]

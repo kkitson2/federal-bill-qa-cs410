@@ -12,11 +12,11 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 import pytest
 
 from test_pipeline import raw_collection  # Shared mock government API fixture.
-from billbridge_data.database import TABLES, connect, ensure_schema
-from billbridge_data.files import digest, json_bytes, write_json
-from curated.publish import load_collection, publish
-from intermediate.model import model
-from staging.build import build
+from pipeline.database import TABLES, connect, ensure_schema
+from pipeline.files import digest, json_bytes, write_json
+from pipeline.curated.publish import load_collection, publish
+from pipeline.intermediate.model import model
+from pipeline.staging.build import build
 
 
 @pytest.fixture(scope="session")
@@ -185,7 +185,7 @@ def test_changed_collection_replaces_current_files_without_new_directory(db, tmp
 
 def test_interrupted_publication_is_detected_and_retry_repairs_it(db, tmp_path, raw_collection, monkeypatch):
     import importlib
-    module = importlib.import_module("curated.publish")
+    module = importlib.import_module("pipeline.curated.publish")
     raw, staged, curated = raw_collection, tmp_path / "stage", tmp_path / "curated"
     build(raw, staged)
     model(raw, staged)
@@ -231,7 +231,7 @@ def test_intermediate_tables_store_rows_and_publication_checks_freshness(db, tmp
 
 def test_intermediate_rebuild_rolls_back_and_restage_invalidates_it(db, tmp_path, raw_collection, monkeypatch):
     import importlib
-    module = importlib.import_module("intermediate.model")
+    module = importlib.import_module("pipeline.intermediate.model")
     staged = tmp_path / "stage"
     build(raw_collection, staged)
     model(raw_collection, staged)

@@ -5,12 +5,12 @@ from pathlib import Path
 import httpx
 import pytest
 
-from billbridge_data.contracts import SourceSpec
-from billbridge_data.files import digest, write_json
-from ingestion.client import ArchiveClient
-from ingestion.collect import collect
-from staging.parser import parse_xml
-from staging.fidelity import verify_text
+from pipeline.contracts import SourceSpec
+from pipeline.files import digest, write_json
+from pipeline.ingestion.client import ArchiveClient
+from pipeline.ingestion.collect import collect
+from pipeline.staging.parser import parse_xml
+from pipeline.staging.fidelity import verify_text
 
 
 SPEC = SourceSpec(congress=118, bill_type="hr", number=1, version="ih")
@@ -79,7 +79,7 @@ def test_archive_retries_redacts_and_uses_verified_cache(tmp_path, monkeypatch, 
     monkeypatch.setenv("API_DATA_GOV_KEY", "synthetic-personal-secret")
     monkeypatch.delenv("GOVINFO_API_KEY", raising=False)
     waits, requests = [], []
-    monkeypatch.setattr("ingestion.client.time.sleep", waits.append)
+    monkeypatch.setattr("pipeline.ingestion.client.time.sleep", waits.append)
 
     def respond(request):
         requests.append(request)
@@ -145,7 +145,7 @@ def raw_collection(tmp_path, monkeypatch):
         raise AssertionError(path)
 
     client = httpx.Client(transport=httpx.MockTransport(respond))
-    monkeypatch.setattr("ingestion.collect.ArchiveClient", lambda root: ArchiveClient(root, client, interval=0))
+    monkeypatch.setattr("pipeline.ingestion.collect.ArchiveClient", lambda root: ArchiveClient(root, client, interval=0))
     raw = tmp_path / "raw"
     first = collect(config, raw)
     assert first["downloads"] == 5 and first["versions"] == 1 and first["exclusions"] == 1
@@ -155,7 +155,7 @@ def raw_collection(tmp_path, monkeypatch):
 
 
 def test_run_checks_database_before_ingestion(monkeypatch):
-    from billbridge_data import cli
+    from pipeline import cli
     monkeypatch.setattr("sys.argv", ["billbridge-data", "run"])
     def unavailable():
         raise RuntimeError("Database unavailable")

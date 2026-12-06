@@ -1,4 +1,4 @@
-# Search (Group 2)
+# Search
 
 Give it a question and it returns ranked bill sections with their text, citation and government
 source link. Use it from Python, from the command line, or over HTTP (any language).
@@ -9,13 +9,21 @@ is in [results/README.md](../results/README.md).
 
 ## Setup
 
-You need Docker, [uv](https://docs.astral.sh/uv/) and this repository. Nothing else is installed on
-your machine: PostgreSQL runs in the container defined in `compose.yaml` and listens on
-`127.0.0.1:55433` only.
+Install the Python dependencies with [uv](https://docs.astral.sh/uv/), then choose local PostgreSQL **or** Docker.
 
 ```sh
-uv sync --python 3.11 --no-editable --group search   # Python deps, incl. fastembed + numpy
+uv sync --python 3.11 --no-editable --group search
+```
 
+For local PostgreSQL 17+, follow [database setup](../database/README.md) and set
+`SEARCH_DATABASE_URL=postgresql://<user>@localhost:5432/billbridge_shared` (use your user and port).
+For command-line search, export this variable in your terminal.
+
+### Docker alternative
+
+Skip this if you already restored a local database. Docker runs PostgreSQL on `127.0.0.1:55433`.
+
+```sh
 docker compose up -d --wait db                        # PostgreSQL 17, waits until ready
 docker compose cp database/billbridge.dump db:/tmp/billbridge.dump
 docker compose exec -T db createdb -U billbridge billbridge_shared
@@ -24,17 +32,15 @@ docker compose exec -T db pg_restore -U billbridge -d billbridge_shared \
 ```
 
 Check it: `docker compose exec -T db psql -U billbridge -d billbridge_shared -c "select count(*) from intermediate.sections"` prints 408.
-`createdb` refuses to overwrite: if `billbridge_shared` already exists you are already set up.
+If `createdb` says the database exists, verify the 408-record count before skipping the restore.
 
-Already have PostgreSQL 17 locally instead? Run `python3 scripts/restore_database.py` (see
-[database/README.md](../database/README.md)) and point search at it with
-`SEARCH_DATABASE_URL=postgresql://<user>@localhost:5432/billbridge_shared`.
+### First search
 
 The first `semantic`/`hybrid` query downloads the embedding model, which needs internet once (`BAAI/bge-small-en-v1.5`, about
 70 MB) and embeds all sections (about a minute). Both are cached in `./.cache/search/` (git-ignored;
 change with `SEARCH_CACHE_DIR`), so later starts take about a second. Delete that folder to reset.
 
-To remove everything: `docker compose down -v` (container and database volume) and `rm -rf .cache/search`.
+For Docker cleanup: `docker compose down -v` removes the container and database volume. `rm -rf .cache/search` removes the search cache.
 
 ## Try it
 
@@ -91,13 +97,15 @@ to call, not something to expose to the internet.
 | Field | Meaning |
 | --- | --- |
 | `rank`, `score`, `method` | 1-based position; method-specific score (only comparable within one query and method) |
-| `section_id` | Unique record ID from Group 1 (matches `eval/labels.csv`) |
+| `section_id` | Unique record ID from the prepared collection (matches `eval/labels.csv`) |
 | `package_id`, `bill`, `version_label` | Bill version, e.g. `BILLS-118hr1165ih`, `HR 1165`, `Introduced in House` |
 | `number`, `heading` | Section number and heading (heading can be empty) |
 | `title` | GovInfo title of this bill version |
 | `citation` | Human-readable citation, e.g. `118th Congress, HR 1165, ih, section 8.` |
 | `source_url` | GovInfo page for the bill version |
 | `text` | Full section text (added/deleted markings preserved; see `docs/data-contract.md`) |
+| `record_type` | `section`, or `document_context` for records that are not bill sections |
+| `struck_out` | `true` if the text is struck out in this bill version (starts with `[DELETED]`) |
 
 Notes for the app:
 - The same section often appears in several versions of a bill (introduced, reported, ...), so
@@ -108,10 +116,13 @@ Notes for the app:
   nonsense or non-English question, so do not treat the top result as an answer by itself.
 - Bill text is not necessarily enacted law, and the data only has each bill's own status: the text
   of HR 7521 and HR 7520 was enacted inside Public Law 118-50 (April 2024).
-- 48 sections are struck-out text marked `[DELETED]` at the start; hide or label them.
-- 12 `document_context` records (not bill sections) are indexed and can be returned. Questions
-  longer than the model's 512-token limit are cut off.
-- Bill numbers and section numbers are not indexed, so searching for "HR 7521" finds nothing.
+- 47 sections are struck-out text marked `[DELETED]` at the start, and 12 `document_context`
+  records are not bill sections (tables of contents, amendment instructions, 3 empty placeholders;
+  one of them is also struck out). All are indexed and can be returned. Use the `record_type` and
+  `struck_out` fields to hide or label them. Questions longer than the model's 512-token limit
+  are cut off.
+- Bill numbers are not indexed, so searching for "HR 7521" does not find that bill. Section
+  numbers are, since each section's text starts with its number (for example "8.").
 - Sections can be long (up to ~77k characters); trim `text` for display or prompts.
 
 ## Methods
@@ -132,13 +143,14 @@ text (the text already starts with the heading, so it appears three times; a sim
 true BM25F), tokenized as lowercase words, stopwords removed,
 Porter stemming. The heading weight of 2 is our own choice, not a lecture default, and was not
 tuned. The other parameters are the standard defaults from the lectures/literature, not tuned on
-our test questions.
+our test questions. One early choice did use the test questions: the bill title was left out of
+the index after a quick check (details in results/README.md).
 
 ## Re-running the evaluation
 
 ```sh
 uv run --no-editable python -m search run-eval --out results/runs.csv        # 30 questions x 8 methods, top 10
-python3 eval/score.py --labels eval/labels.csv --results results/runs.csv     # Group 1's scorer
+python3 eval/score.py --labels eval/labels.csv --results results/runs.csv     # supplied scorer (its own nDCG discount)
 uv run --no-editable python -m search.compare --out results/comparison.md    # all measures + significance tests
 uv run --no-editable python -m pytest -q                                      # tests; the real-data ones skip without the database
 ```
@@ -155,6 +167,6 @@ uv run --no-editable python -m pytest -q                                      # 
 | `semantic.py` | Chunking, embeddings, best-chunk scoring |
 | `engine.py` | `Searcher`, `SearchResult`, reciprocal rank fusion, input validation |
 | `server.py` | JSON HTTP API (standard library) |
-| `compare.py` | P@k, R@10, MAP, gMAP, MRR, nDCG@k, sign test, Wilcoxon |
+| `compare.py` | P@k, R@10, MAP, gMAP, MRR, nDCG@k (lecture DCG), sign test, Wilcoxon (normal approximation) |
 | `example.py` | Runnable example (Python API or HTTP) |
 | `__main__.py` | `ask`, `serve` and `run-eval` commands |

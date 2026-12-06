@@ -10,7 +10,7 @@ One row per (question, relevant section). `relevance` is 2 if the section answer
 - `[DELETED]` sections (struck out text in reported versions) aren't labeled
 - KOSA and COPPA 2.0 show up in multiple bills, each copy is labeled
 
-## Results format (Group 2)
+## Search results format
 
 ```
 question_id,rank,section_id,method
