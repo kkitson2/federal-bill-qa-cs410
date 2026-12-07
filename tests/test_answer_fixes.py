@@ -74,3 +74,24 @@ def test_negative_content_length_is_rejected_not_left_waiting():
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_answer_model_runs_at_temperature_zero():
+    import json
+
+    import httpx
+
+    from answer.llm import stream_answer
+
+    sent = {}
+
+    def handler(request):
+        sent.update(json.loads(request.content))
+        body = json.dumps({"message": {"content": "ok"}, "done": True}) + "\n"
+        return httpx.Response(200, content=body.encode())
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    assert list(stream_answer([{"role": "user", "content": "q"}], client=client)) == ["ok"]
+    assert sent["options"]["temperature"] == 0
+    assert sent["options"]["presence_penalty"] > 0
+    assert sent["options"]["num_predict"] > 0
