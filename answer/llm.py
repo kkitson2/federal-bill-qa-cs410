@@ -28,6 +28,7 @@ class LLMError(Exception):
     """Ollama could not answer; the message is shown to the person using the app."""
 
 
+MAX_ANSWER_TOKENS = 1024  # the 30 saved answers are far shorter; this only stops a runaway answer
 TIMEOUT = httpx.Timeout(120, connect=5)
 _client = httpx.Client(timeout=TIMEOUT)
 
@@ -68,7 +69,11 @@ def stream_answer(messages: list[dict], client: httpx.Client | None = None) -> I
         "messages": messages,
         "stream": True,
         "think": False,
-        "options": {"num_ctx": num_ctx()},
+        # Temperature 0, like the checker, so the same question and evidence give the same answer.
+        # At temperature 0 qwen3 can repeat one sentence without end (seen on Q25), so we add the
+        # presence penalty Qwen recommends against repetition and a hard cap on answer length.
+        "options": {"temperature": 0, "presence_penalty": 1.5, "num_predict": MAX_ANSWER_TOKENS,
+                    "num_ctx": num_ctx()},
     }
 
     try:

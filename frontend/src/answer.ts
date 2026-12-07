@@ -117,10 +117,11 @@ export type Run = {
   table: boolean;
 };
 
-const MARKER = /\[(\/?)(ADDED|DELETED|TABLE)\]/g;
+// NOT-CHANGED marks text a version left as it was: drop the tag, show the text plainly.
+const MARKER = /\[(\/?)(ADDED|DELETED|TABLE|NOT-CHANGED)\]/g;
 
 export function markerRuns(text: string): Run[] {
-  const depth = { ADDED: 0, DELETED: 0, TABLE: 0 };
+  const depth = { ADDED: 0, DELETED: 0, TABLE: 0, "NOT-CHANGED": 0 };
   const runs: Run[] = [];
   let from = 0;
 
