@@ -2,7 +2,8 @@
 
 The same section often appears in several versions of a bill, so search results are grouped into one
 Source per passage, keyed by bill and heading (section numbers change between versions; a record
-with no heading is its own group). Numbering follows search rank, starting at 1.
+with no heading is its own group). Two live sections of one version that share a heading stay
+separate. Numbering follows search rank, starting at 1.
 
 A Source takes its text from the latest version of the bill that contains the passage and is not
 entirely struck ([DELETED]...[/DELETED]), so answers describe the bill as it stands rather than an
@@ -81,11 +82,25 @@ def _source(n: int, group: list[SearchResult]) -> Source:
     )
 
 
+def _same_version_clash(group: list[SearchResult], result: SearchResult) -> bool:
+    # Two live sections of one version with the same heading are different sections (e.g. a
+    # "Definitions" section in each title). A struck section next to a live one is the old and
+    # new text of the same section in a reported version, so those still group together.
+    return not _is_struck(result.text) and any(
+        r.package_id == result.package_id and not _is_struck(r.text) for r in group)
+
+
 def group_sources(results: list[SearchResult], limit: int) -> list[Source]:
-    groups: dict[tuple[str, str], list[SearchResult]] = {}
+    groups: list[list[SearchResult]] = []
     for result in results:
-        groups.setdefault(_key(result), []).append(result)
-    return [_source(n, group) for n, group in enumerate(list(groups.values())[:limit], start=1)]
+        fits = [g for g in groups if _key(g[0]) == _key(result) and not _same_version_clash(g, result)]
+        # Prefer the group with the same section number; numbers usually match across versions.
+        home = next((g for g in fits if any(r.number == result.number for r in g)), fits[0] if fits else None)
+        if home is None:
+            groups.append([result])
+        else:
+            home.append(result)
+    return [_source(n, group) for n, group in enumerate(groups[:limit], start=1)]
 
 
 def find_sources(searcher: Searcher, question: str, k: int, method: str = DEFAULT_METHOD) -> list[Source]:

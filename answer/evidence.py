@@ -15,7 +15,7 @@ PASSAGES_PER_SOURCE = 3
 
 
 def clean_bill_text(text: str) -> str:
-    """Strip nested [DELETED]...[/DELETED] spans and unwrap [ADDED]/[TABLE] tags."""
+    """Strip nested [DELETED]...[/DELETED] spans and unwrap [ADDED]/[NOT-CHANGED]/[TABLE] tags."""
     out: list[str] = []
     depth = 0
     i = 0
@@ -34,7 +34,7 @@ def clean_bill_text(text: str) -> str:
             i += 1
 
     cleaned = "".join(out)
-    cleaned = re.sub(r"\[/?(?:ADDED|TABLE)\]", "", cleaned)
+    cleaned = re.sub(r"\[/?(?:ADDED|NOT-CHANGED|TABLE)\]", "", cleaned)
     return re.sub(r"\n{3,}", "\n\n", cleaned).strip()
 
 

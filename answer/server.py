@@ -45,7 +45,12 @@ def make_handler(searcher: Searcher, answer_stage: AnswerStage,
             self.wfile.write(body)
 
         def _body(self) -> dict:
-            length = int(self.headers.get("Content-Length") or 0)
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                raise BadRequest("bad Content-Length") from None
+            if length < 0:  # read(-1) would wait until the client closes the connection
+                raise BadRequest("bad Content-Length")
             if length > MAX_BODY:
                 raise BadRequest("request body too large")
             try:
