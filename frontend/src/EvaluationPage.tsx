@@ -15,11 +15,16 @@ import {
   type PairedTest,
   parseQuestions,
   type Comparison,
+  parseReview,
+  GRADES,
+  type Grade,
 } from "./evaluation.ts";
 import Alert from "@mui/material/Alert";
 import Link from "@mui/material/Link";
 import labelsCsv from "../../eval/labels.csv?raw";
 import { alpha, type Theme } from "@mui/material/styles";
+import Chip from "@mui/material/Chip";
+import Tooltip from "@mui/material/Tooltip";
 
 const comparison = parseComparison(comparisonMd);
 const questionText = parseQuestions(labelsCsv);
@@ -28,15 +33,49 @@ type AnswerScores = {
   generated_at: string;
   answer_model: string;
   checker_model: string;
-  aggregate: { questions: number; completed: number; errors: number;
-    citation_coverage: number | null; valid_citation_rate: number | null; sentence_support: number | null };
-  questions: { question_id: string; question: string; status: string; seconds: number;
-    citation_coverage: number | null; valid_citation_rate: number | null; sentence_support: number | null; error: string }[];
+  aggregate: {
+    questions: number;
+    completed: number;
+    errors: number;
+    citation_coverage: number | null;
+    valid_citation_rate: number | null;
+    sentence_support: number | null;
+  };
+  questions: {
+    question_id: string;
+    question: string;
+    status: string;
+    seconds: number;
+    citation_coverage: number | null;
+    valid_citation_rate: number | null;
+    sentence_support: number | null;
+    error: string;
+  }[];
 };
-const savedReports = import.meta.glob("../../results/answer_eval.json", { query: "?raw", import: "default", eager: true });
+const savedReports = import.meta.glob("../../results/answer_eval.json", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
 const savedReport = Object.values(savedReports)[0];
-const answerScores: AnswerScores | null = typeof savedReport === "string" ? JSON.parse(savedReport) : null;
-const percentage = (n: number | null) => n === null ? "n/a" : `${(100 * n).toFixed(1)}%`;
+const answerScores: AnswerScores | null =
+  typeof savedReport === "string" ? JSON.parse(savedReport) : null;
+const savedReviews = import.meta.glob("../../results/answer_review.csv", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+const savedReview = Object.values(savedReviews)[0];
+const reviews =
+  typeof savedReview === "string" ? parseReview(savedReview) : null;
+
+const gradeColor = {
+  "Correct overall": "success",
+  "Partly correct": "warning",
+  "Incorrect / off-target": "error",
+} as const satisfies Record<Grade, "success" | "warning" | "error">;
+const percentage = (n: number | null) =>
+  n === null ? "n/a" : `${(100 * n).toFixed(1)}%`;
 
 export default function EvaluationPage({ health }: { health: HealthState }) {
   const defaultMethod =
@@ -383,46 +422,114 @@ function QuestionHeatmap({
 
 function AnswerGrounding() {
   return (
-    <Stack component="section" spacing={2} aria-label="Answer grounding evaluation">
-      <Typography variant="h6" component="h3">Answer grounding</Typography>
+    <Stack
+      component="section"
+      spacing={2}
+      aria-label="Answer grounding evaluation"
+    >
+      <Typography variant="h6" component="h3">
+        Answer grounding
+      </Typography>
       {answerScores === null ? (
-        <Alert severity="info">No saved answer evaluation. Run python -m answer.eval from the project root.</Alert>
+        <Alert severity="info">
+          No saved answer evaluation. Run python -m answer.eval from the project
+          root.
+        </Alert>
       ) : (
         <>
           <Typography>
-            {answerScores.aggregate.completed} of {answerScores.aggregate.questions} questions completed;
-            {" "}{answerScores.aggregate.errors} errors. Hybrid search, five sources per question.
+            {answerScores.aggregate.completed} of{" "}
+            {answerScores.aggregate.questions} questions completed;{" "}
+            {answerScores.aggregate.errors} errors. Hybrid search, five sources
+            per question.
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Saved run: {answerScores.generated_at.slice(0, 10)}. {answerScores.answer_model} writes answers;
-            {" "}{answerScores.checker_model} checks them. These are automated measures on our 30-question
-            development set, not human accuracy or proof that an answer is complete or legally correct.
+            Saved run: {answerScores.generated_at.slice(0, 10)}.{" "}
+            {answerScores.answer_model} writes answers;{" "}
+            {answerScores.checker_model} checks them. These are automated
+            measures on our 30-question development set, not human accuracy or
+            proof that an answer is complete or legally correct.
           </Typography>
           <Typography variant="body2">
-            Citation coverage: {percentage(answerScores.aggregate.citation_coverage)} · Valid citations:
-            {" "}{percentage(answerScores.aggregate.valid_citation_rate)} · Sentence support:
-            {" "}{percentage(answerScores.aggregate.sentence_support)}
+            Citation coverage:{" "}
+            {percentage(answerScores.aggregate.citation_coverage)} · Valid
+            citations: {percentage(answerScores.aggregate.valid_citation_rate)}{" "}
+            · Sentence support:{" "}
+            {percentage(answerScores.aggregate.sentence_support)}
           </Typography>
+          {reviews && (
+            <>
+              <Typography variant="body2">
+                Whole-answer review:{" "}
+                {GRADES.map(
+                  (g) =>
+                    `${Object.values(reviews).filter((r) => r.grade === g).length} ${g.toLowerCase()}`,
+                ).join(" · ")}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Each answer was graded against its relevant bill sections. These
+                are judgment categories, not a calibrated accuracy score. Hover
+                over or focus a grade to see its reason.
+              </Typography>
+            </>
+          )}
           <Typography variant="body2" color="text.secondary">
-            Coverage counts sentences with citations. Valid citations point to an existing source.
-            Support counts sentences the checker accepts against their selected evidence; uncited
-            sentences stay in the denominator. No denominator means n/a. Failed checks are reported as errors.
+            Coverage counts sentences with citations. Valid citations point to
+            an existing source. Support counts sentences the checker accepts
+            against their selected evidence; uncited sentences stay in the
+            denominator. No denominator means n/a. Failed checks are reported as
+            errors.
           </Typography>
           <TableContainer>
             <Table size="small" aria-label="Answer evaluation results">
-              <TableHead><TableRow>
-                {["Question", "Status", "Coverage", "Valid citations", "Support", "Seconds"].map(h => <TableCell key={h}>{h}</TableCell>)}
-              </TableRow></TableHead>
-              <TableBody>{answerScores.questions.map(q => (
-                <TableRow key={q.question_id}>
-                  <TableCell><Link href={"/?" + new URLSearchParams({ q: q.question })}>{q.question_id} · {q.question}</Link></TableCell>
-                  <TableCell>{q.error || q.status}</TableCell>
-                  <TableCell>{percentage(q.citation_coverage)}</TableCell>
-                  <TableCell>{percentage(q.valid_citation_rate)}</TableCell>
-                  <TableCell>{percentage(q.sentence_support)}</TableCell>
-                  <TableCell>{q.seconds.toFixed(1)}</TableCell>
+              <TableHead>
+                <TableRow>
+                  {[
+                    "Question",
+                    "Status",
+                    "Coverage",
+                    "Valid citations",
+                    "Support",
+                    "Grade",
+                    "Seconds",
+                  ].map((h) => (
+                    <TableCell key={h}>{h}</TableCell>
+                  ))}
                 </TableRow>
-              ))}</TableBody>
+              </TableHead>
+              <TableBody>
+                {answerScores.questions.map((q) => (
+                  <TableRow key={q.question_id}>
+                    <TableCell>
+                      <Link
+                        href={"/?" + new URLSearchParams({ q: q.question })}
+                      >
+                        {q.question_id} · {q.question}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{q.error || q.status}</TableCell>
+                    <TableCell>{percentage(q.citation_coverage)}</TableCell>
+                    <TableCell>{percentage(q.valid_citation_rate)}</TableCell>
+                    <TableCell>{percentage(q.sentence_support)}</TableCell>
+                    <TableCell>
+                      {reviews?.[q.question_id] ? (
+                        <Tooltip title={reviews[q.question_id].reason}>
+                          <Chip
+                            label={reviews[q.question_id].grade}
+                            color={gradeColor[reviews[q.question_id].grade]}
+                            size="small"
+                            variant="outlined"
+                            tabIndex={0}
+                          />
+                        </Tooltip>
+                      ) : (
+                        "—"
+                      )}
+                    </TableCell>
+                    <TableCell>{q.seconds.toFixed(1)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
             </Table>
           </TableContainer>
         </>

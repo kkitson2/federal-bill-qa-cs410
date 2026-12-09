@@ -116,3 +116,23 @@ export function parseQuestions(csv: string): Record<string, string> {
   for (const row of rows) result[row[id]] ??= row[question];
   return result;
 }
+
+export const GRADES = ["Correct overall", "Partly correct", "Incorrect / off-target"] as const;
+export type Grade = (typeof GRADES)[number];
+export type Review = { grade: Grade; reason: string };
+
+export function parseReview(csv: string): Record<string, Review> {
+  const [header, ...rows] = parseCsv(csv);
+  const [id, grade, reason] = ["question_id", "grade", "reason"].map((name) => {
+    const i = header.indexOf(name);
+    if (i === -1) throw new Error(`answer_review.csv has no ${name} column`);
+    return i;
+  });
+  const result: Record<string, Review> = {};
+  for (const row of rows) {
+    if (!(GRADES as readonly string[]).includes(row[grade]))
+      throw new Error(`${row[id]}: unknown grade "${row[grade]}"`);
+    result[row[id]] = { grade: row[grade] as Grade, reason: row[reason] };
+  }
+  return result;
+}
