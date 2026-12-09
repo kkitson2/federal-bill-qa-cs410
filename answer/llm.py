@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from collections.abc import Iterator
 
 import httpx
 
+log = logging.getLogger(__name__)
 
 def ollama_url() -> str:
     return os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
@@ -87,6 +89,8 @@ def stream_answer(messages: list[dict], client: httpx.Client | None = None) -> I
                     raise LLMError(f"Ollama: {chunk['error']}")
                 if text := chunk["message"]["content"]:
                     yield text
+                if chunk.get("done_reason") == "length":
+                    log.warning("answer cut off at the %d-token limit", MAX_ANSWER_TOKENS)
     except httpx.ConnectError as err:
         raise LLMError(f"Can't reach Ollama at {ollama_url()}. Is it running?") from err
     except httpx.TimeoutException as err:

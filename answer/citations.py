@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 CITATION_RE = re.compile(r"\[(\d+)\]")
 SENTENCE_END_RE = re.compile(r"[.!?][\"”')]*(?:[ \t]*\[\d+\])*(?=\s|$)")
-ABBREVIATION_RE = re.compile(r"(?:\b(?:U\.S\.C|U\.S|H\.R|S|Sec|No|Mr|Mrs|Dr|Ltd|Inc|Corp|e\.g|i\.e))\.$", re.I)
+ABBREVIATION_RE = re.compile(r"(?:\b(?:U\.S\.C|U\.S|H\.R|S|Sec|No|Mr|Mrs|Dr|Ltd|Inc|Corp|e\.g|i\.e))\.$", re.IGNORECASE)
 
 
 def split_sentences(answer: str) -> list[str]:
