@@ -221,14 +221,14 @@ The four off-target answers concern RESTRICT Act penalties (Q14), poverty-relate
 removal (Q23), generative-AI disclosure requirements (Q26), and agency-to-company breach
 notification (Q29). Several partial answers have the correct yes/no conclusion but attach the
 wrong bill, explanation, or conditions. For example, Q25 cites HR 7532 and describes public
-governance disclosures instead of explaining the individual notification obligation. Q13 also
-retains its invalid citation [8].
+governance disclosures, but incorrectly concludes that individual notification is not explicitly
+required. Q13 also retains its invalid citation [8].
 
 Full-text checking qualifies the earlier excerpt-only notes: HR 2701 really does establish an
 agency and private rights of action; S 1409 really does impose a duty of care; HR 4552 really
 does contain private-entity notification requirements. Their answers still have the specific
-problems recorded in the CSV, but lack of support in an excerpt alone does not make their
-main conclusions false.
+problems recorded in the CSV. In particular, Q29 now concludes that agencies would not have
+to notify companies, which contradicts the relevant provision.
 
 Two external cross-reference checks:
 
